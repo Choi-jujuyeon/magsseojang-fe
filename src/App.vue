@@ -72,14 +72,14 @@ function quickThrow(text) {
       @quick-throw="quickThrow"
     >
       <DashboardPage v-if="route === 'dash'" :guest="guest" @new="route = 'workspace'" />
-      <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" />
+      <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" @end="detailOpen = true" />
       <RecordsPage v-else-if="route === 'records'" :cards="cards" @open-card="openCard = $event" />
       <CommunityPage v-else-if="route === 'community'" />
       <SettingsPage v-else-if="route === 'settings'" :guest="guest" @logout="logout" />
     </AppShell>
 
     <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openCard = null; detailOpen = true" />
-    <CardDetailView v-if="detailOpen" @close="detailOpen = false" />
+    <CardDetailView v-if="detailOpen" @close="detailOpen = false; route = 'records'" @bookmark="cards.unshift({ id: Date.now(), date: '2026년 5월 20일', title: '오늘은 사실보다 해석이 지배했어요', remember: '해석 42% · 핵심 트리거: 친구가 답장 안 했다', mood: 'interpretation', bookmarked: true })" />
     <ToastMsg v-if="toast" :msg="toast" />
   </template>
 </template>
