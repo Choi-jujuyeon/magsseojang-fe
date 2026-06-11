@@ -78,7 +78,7 @@ function quickThrow(text) {
       <SettingsPage v-else-if="route === 'settings'" :guest="guest" @logout="logout" />
     </AppShell>
 
-    <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openCard = null; detailOpen = true" />
+    <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openCard = null; detailOpen = true" @bookmark="c => { const idx = cards.findIndex(x => x.id === c.id); if (idx > -1) cards[idx] = { ...cards[idx], bookmarked: c.bookmarked } }" />
     <CardDetailView v-if="detailOpen" @close="detailOpen = false; route = 'records'" @bookmark="cards.unshift({ id: Date.now(), date: '2026년 5월 20일', title: '오늘은 사실보다 해석이 지배했어요', remember: '해석 42% · 핵심 트리거: 친구가 답장 안 했다', mood: 'interpretation', bookmarked: true })" />
     <ToastMsg v-if="toast" :msg="toast" />
   </template>
