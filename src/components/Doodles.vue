@@ -134,6 +134,19 @@ for (let i = 0; i < 6; i++) {
     <path d="M50 74 L50 88 M36 90 L64 90" fill="none" :stroke="c()" stroke-width="3.4" stroke-linecap="round" />
   </svg>
 
+  <!-- Talisman 부적: 손그림 금빛 종이 + 붉은 기호 -->
+  <svg v-else-if="type === 'talisman'" :width="size" :height="size" viewBox="0 0 100 100">
+    <!-- 종이 (살짝 기울고 우는 외곽선) -->
+    <path d="M37 11 Q51 9 65 13 Q63 50 61 89 Q49 91 35 87 Q36 49 37 11 Z" fill="#f6d36b" stroke="#3f372c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- 붉은 기호 (휘갈긴 부적 글씨) -->
+    <path d="M49 21 L49 42" stroke="#d6452e" stroke-width="3" stroke-linecap="round" />
+    <path d="M41 28 Q49 26 57 29 M42 37 Q50 35 56 38" fill="none" stroke="#d6452e" stroke-width="2.6" stroke-linecap="round" />
+    <path d="M43 50 Q57 49 54 60 Q52 68 43 64" fill="none" stroke="#d6452e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M42 75 Q49 73 57 76" fill="none" stroke="#d6452e" stroke-width="2.6" stroke-linecap="round" />
+    <!-- 반짝임 -->
+    <path d="M70 24 Q72 30 78 31 Q72 33 70 39 Q68 33 62 31 Q68 30 70 24 Z" fill="#f0b429" stroke="#f0b429" stroke-width="1" stroke-linejoin="round" />
+  </svg>
+
   <!-- 막써장 로고: 낙서 루프 + 연필촉 + 얼굴 -->
   <svg v-else-if="type === 'logo'" :width="size" :height="size" viewBox="0 0 120 120">
     <path d="M30 84 Q14 70 24 50 Q36 28 64 30 Q92 32 96 56 Q98 74 80 80 Q66 84 60 72 Q56 62 66 58 Q76 56 78 66" fill="none" stroke="#e8763c" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />

@@ -3,7 +3,7 @@
 import { ref } from 'vue'
 import SketchBox from './SketchBox.vue'
 import SketchButton from './SketchButton.vue'
-import { NODE_TYPES } from '../data/demo.js'
+import { NODE_TYPES, ACTIONS } from '../data/demo.js'
 
 const emit = defineEmits(['close', 'bookmark'])
 
@@ -208,6 +208,25 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
               </SketchBox>
             </div>
           </div>
+
+          <!-- ④ 이만큼만 해볼까요 -->
+          <SketchBox fill="var(--card)" :radius="20" filter="wobA" :sw="2.4">
+            <div class="dt-pad">
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px">
+                <svg width="20" height="20" viewBox="0 0 100 100"><path d="M50 90 L50 44" fill="none" stroke="#5aa860" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 58 Q26 56 22 32 Q48 30 50 56" fill="none" stroke="#5aa860" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 50 Q74 46 80 24 Q54 24 50 48" fill="none" stroke="#5aa860" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="hand" style="font-size: 20px">이만큼만 해볼까요?</span>
+              </div>
+              <p style="font-size: 13px; color: var(--ink-soft); font-weight: 600; margin: 0 0 14px">머리가 복잡할수록 작게. <b style="color: #5aa860">딱 하나만</b> 골라도 충분해요.</p>
+              <div style="display: flex; flex-direction: column; gap: 10px">
+                <div v-for="a in ACTIONS" :key="a.title" style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(184,169,140,0.15)">
+                  <div>
+                    <div class="hand" style="font-size: 16px; font-weight: 700; color: var(--ink)">{{ a.title }}</div>
+                    <div style="font-size: 13px; color: var(--ink-soft); margin-top: 2px; font-weight: 500">{{ a.desc }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </SketchBox>
 
         </div>
       </div>
