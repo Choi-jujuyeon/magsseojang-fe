@@ -8,8 +8,10 @@ import Doodles from './Doodles.vue'
 const props = defineProps({
   route: String,
   guest: Boolean,
+  userName: { type: String, default: '' },
+  incomingTalisman: { type: Object, default: null },
 })
-const emit = defineEmits(['setRoute', 'logout', 'quickThrow'])
+const emit = defineEmits(['setRoute', 'logout', 'quickThrow', 'checkTalisman'])
 
 const NAV = [
   { key: 'dash', label: '대시보드', ico: 'home' },
@@ -37,6 +39,9 @@ function sideSubmit() {
       </div>
       <div class="tb-spacer" />
       <div v-if="guest" class="tb-pill tb-guest" @click="emit('logout')">로그인</div>
+      <div v-else class="tb-greet hand">
+        <b>{{ userName || '막써' }}</b>님, 어서오세요
+      </div>
       <div class="tb-pill" @click="emit('setRoute', 'settings')">
         <SketchBox fill="#fff3d6" :radius="40" filter="wobA" :sw="2.2" style="width: 40px; height: 40px">
           <div style="display: flex; align-items: center; justify-content: center; height: 40px">
@@ -89,6 +94,25 @@ function sideSubmit() {
 
         <div class="sb-spacer" />
 
+        <!-- 부적 도착 알림 -->
+        <div v-if="incomingTalisman" style="padding: 0 6px; margin-bottom: 12px">
+          <SketchBox fill="#fff3d6" :radius="16" filter="wobB" :sw="2.4">
+            <button class="sb-charm" @click="emit('checkTalisman')">
+              <div class="sb-charm-ico">
+                <span class="sb-charm-glow" />
+                <Doodles type="talisman" :size="34" />
+              </div>
+              <div style="flex: 1; text-align: left">
+                <div class="hand" style="font-size: 16px; line-height: 1.2">부적이 도착했어요!</div>
+                <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-top: 1px">
+                  {{ incomingTalisman.from }}님이 보냈어요
+                </div>
+              </div>
+              <span class="hand sb-charm-cta">부적 확인하기 →</span>
+            </button>
+          </SketchBox>
+        </div>
+
         <!-- 빠른 던지기 -->
         <div style="padding: 0 6px">
           <SketchBox fill="#fff3d6" :radius="16" filter="wobC" :sw="2.2">
@@ -124,3 +148,39 @@ function sideSubmit() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.tb-greet {
+  color: #fff; font-size: 18px; margin-right: 14px; white-space: nowrap;
+  opacity: .95;
+}
+.tb-greet b { color: #ffd98a; font-weight: 700; }
+@media (max-width: 560px) {
+  .tb-greet { display: none; }
+}
+
+.sb-charm {
+  all: unset; cursor: pointer; box-sizing: border-box; width: 100%;
+  display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+  flex-wrap: wrap;
+  animation: sbCharmIn .45s cubic-bezier(.2,.8,.3,1.4) both;
+}
+.sb-charm:hover { filter: brightness(1.02) }
+.sb-charm:active { transform: scale(.98) }
+@keyframes sbCharmIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+
+.sb-charm-ico { position: relative; line-height: 0; flex-shrink: 0 }
+.sb-charm-glow {
+  position: absolute; inset: -8px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,200,90,.6), rgba(255,200,90,0) 70%);
+  animation: sbGlow 2s ease-in-out infinite;
+}
+@keyframes sbGlow {
+  0%, 100% { opacity: .5; transform: scale(.9) }
+  50% { opacity: 1; transform: scale(1.12) }
+}
+.sb-charm-cta {
+  width: 100%; text-align: center; font-size: 14px; color: #fff;
+  background: #e8763c; border-radius: 12px; padding: 6px 0; margin-top: 2px;
+}
+</style>

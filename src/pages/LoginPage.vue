@@ -1,11 +1,21 @@
 <script setup>
 // S02 — 로그인 (두 컬럼: 왼쪽 스플래시 카피 · 오른쪽 로그인 카드)
+import { ref, computed } from 'vue'
 import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import ScatterBg from '../components/ScatterBg.vue'
 import Doodles from '../components/Doodles.vue'
 
-const emit = defineEmits(['login', 'guest'])
+const emit = defineEmits(['login', 'guest', 'submit', 'signup'])
+
+const email = ref('')
+const pw = ref('')
+const showPw = ref(false)
+const valid = computed(() => /.+@.+\..+/.test(email.value) && pw.value.length >= 8 && /[A-Z]/.test(pw.value) && /[^A-Za-z0-9]/.test(pw.value))
+function submit() {
+  if (!valid.value) return
+  emit('submit', { email: email.value })
+}
 
 const SCATTER = [
   { type: 'sun', size: 92, x: '8%', y: '11%', rot: -8, op: 0.95 },
@@ -48,28 +58,51 @@ const SCATTER = [
               엉킨 생각을 그냥 던지면<br />AI가 흐름을 따라가며 같이 풀어줘요.
             </p>
 
-            <div style="display: flex; flex-direction: column; gap: 13px">
-              <SketchButton full big fill="#FEE500" filter="wobB" style="font-size: 20px" @click="emit('login')">
-                <svg width="22" height="22" viewBox="0 0 40 40"><ellipse cx="20" cy="18" rx="15" ry="12" fill="#3f372c" /><path d="M12 28 L10 35 L18 29" fill="#3f372c" /></svg>
-                카카오로 시작하기
-              </SketchButton>
-              <SketchButton full big fill="#ffffff" filter="wobA" style="font-size: 20px" @click="emit('login')">
-                <svg width="20" height="20" viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="none" stroke="#4a90d9" stroke-width="4" stroke-linecap="round" stroke-dasharray="58 20" transform="rotate(-20 20 20)" /><path d="M20 20 L34 20" stroke="#e2553e" stroke-width="4" stroke-linecap="round" /></svg>
-                구글로 시작하기
-              </SketchButton>
+            <!-- 이메일 / 비밀번호 입력 폼 -->
+            <div style="display: flex; flex-direction: column; gap: 11px; text-align: left">
+              <label class="lg-field">
+                <span class="lg-label hand">이메일</span>
+                <input v-model="email" type="email" class="lg-input" placeholder="you@example.com" autocomplete="username" @keyup.enter="submit" />
+              </label>
+              <label class="lg-field">
+                <span class="lg-label hand">비밀번호</span>
+                <span style="position: relative; display: block">
+                  <input v-model="pw" :type="showPw ? 'text' : 'password'" class="lg-input" placeholder="비밀번호" autocomplete="current-password" @keyup.enter="submit" />
+                  <button type="button" class="lg-eye hand" @click="showPw = !showPw">{{ showPw ? '숨기기' : '보기' }}</button>
+                </span>
+              </label>
 
-              <div style="display: flex; align-items: center; gap: 10px; margin: 8px 4px; opacity: 0.6">
-                <div style="flex: 1; border-top: 2px dashed var(--line)" />
-                <span class="hand" style="font-size: 16px; color: var(--ink-soft)">또는</span>
-                <div style="flex: 1; border-top: 2px dashed var(--line)" />
+              <div style="margin-top: 6px">
+                <SketchButton
+                  full big filter="wobB" style="font-size: 20px"
+                  :fill="valid ? '#e8763c' : '#e8d8b8'"
+                  :color="valid ? '#fff' : '#a59a84'"
+                  :disabled="!valid"
+                  @click="submit"
+                >
+                  로그인 →
+                </SketchButton>
               </div>
 
-              <button class="tap" style="border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px" @click="emit('guest')">
-                <span class="hand" style="font-size: 20px; color: var(--ink-soft); text-decoration: underline; text-decoration-style: wavy; text-underline-offset: 5px; text-decoration-color: #e8763c">
-                  로그인 없이 한 번 체험해보기
+              <button type="button" class="tap" style="border: none; background: none; cursor: pointer; padding: 4px; margin-top: 2px" @click="emit('signup')">
+                <span style="font-size: 14.5px; color: var(--ink-soft); font-weight: 600">
+                  아직 계정이 없으신가요?
+                  <span class="hand" style="color: #e8763c; font-size: 17px; text-decoration: underline; text-underline-offset: 3px">회원가입</span>
                 </span>
               </button>
             </div>
+
+            <div style="display: flex; align-items: center; gap: 10px; margin: 18px 4px 14px; opacity: 0.6">
+              <div style="flex: 1; border-top: 2px dashed var(--line)" />
+              <span class="hand" style="font-size: 16px; color: var(--ink-soft)">또는</span>
+              <div style="flex: 1; border-top: 2px dashed var(--line)" />
+            </div>
+
+            <button class="tap" style="border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px; width: 100%; text-align: center" @click="emit('guest')">
+              <span class="hand" style="font-size: 20px; color: var(--ink-soft); text-decoration: underline; text-decoration-style: wavy; text-underline-offset: 5px; text-decoration-color: #e8763c">
+                로그인 없이 한 번 체험해보기
+              </span>
+            </button>
           </div>
         </SketchBox>
       </div>
@@ -95,6 +128,22 @@ const SCATTER = [
   gap: 6px;
   overflow: hidden;
 }
+.lg-field { display: block }
+.lg-label { display: block; font-size: 15px; color: var(--ink-soft); margin: 0 0 4px 4px }
+.lg-input {
+  width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 16px;
+  border: 2.4px solid var(--line); border-radius: 13px; background: var(--paper);
+  color: var(--ink); outline: none; font-family: var(--body); font-weight: 500;
+  transition: border-color .15s, background .15s;
+}
+.lg-input:focus { border-color: #e8763c; background: #fffdf7 }
+.lg-input::placeholder { color: #b8a98c }
+.lg-eye {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  border: none; background: none; cursor: pointer;
+  font-size: 14px; color: var(--ink-soft);
+}
+
 .login-panel {
   flex-shrink: 0;
   width: 480px;
