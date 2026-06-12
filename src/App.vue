@@ -6,8 +6,10 @@ import AppShell from './components/AppShell.vue'
 import ToastMsg from './components/ToastMsg.vue'
 import CardModal from './components/CardModal.vue'
 import CardDetailView from './components/CardDetailView.vue'
+import TalismanReveal from './components/TalismanReveal.vue'
 import SplashPage from './pages/SplashPage.vue'
 import LoginPage from './pages/LoginPage.vue'
+import SignupPage from './pages/SignupPage.vue'
 import OAuthPage from './pages/OAuthPage.vue'
 import OnboardPage from './pages/OnboardPage.vue'
 import DashboardPage from './pages/DashboardPage.vue'
@@ -17,14 +19,27 @@ import CommunityPage from './pages/CommunityPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import { PAST_CARDS } from './data/demo.js'
 
-const screen = ref('splash')   // splash | login | oauth | onboard | app
+const screen = ref('splash')   // splash | login | signup | oauth | onboard | app
 const route = ref('dash')      // dash | workspace | records | community | settings
 const guest = ref(false)
+const userName = ref('')        // 로그인한 사용자 닉네임
 const cards = ref([...PAST_CARDS])
 const toast = ref(null)
 const openCard = ref(null)
 const detailOpen = ref(false)  // 상세보기 리포트
 const prefillText = ref('')    // 사이드바 빠른 던지기 → 워크스페이스
+
+// 받은 부적 (데모: 채린이 보낸 부적이 도착해 있음)
+const incomingTalisman = ref({ from: '채린', note: '오늘도 잘 버텼어!', color: '#ffd6e4', accent: '#e2553e' })
+const revealing = ref(false)
+function checkTalisman() {
+  route.value = 'community'
+  revealing.value = true
+}
+function collectTalisman() {
+  revealing.value = false
+  incomingTalisman.value = null
+}
 
 let splashTimer
 onMounted(() => {
@@ -38,7 +53,16 @@ function showToast(m) {
 }
 
 function login() { guest.value = false; screen.value = 'oauth' }
-function enterGuest() { guest.value = true; screen.value = 'app'; route.value = 'dash' }
+function emailLogin(payload) {
+  guest.value = false
+  userName.value = (payload?.email || '').split('@')[0] || ''
+  screen.value = 'app'; route.value = 'dash'
+}
+function signupDone(payload) {
+  userName.value = payload?.nick || ''
+  screen.value = 'onboard'
+}
+function enterGuest() { guest.value = true; userName.value = ''; screen.value = 'app'; route.value = 'dash' }
 function logout() { guest.value = false; screen.value = 'login'; route.value = 'dash' }
 
 function setRoute(r) {
@@ -58,7 +82,8 @@ function quickThrow(text) {
   <!-- 진입 화면 (앱 진입 전) -->
   <div v-if="screen !== 'app'" class="entry" style="display: flex; flex-direction: column; height: 100%; position: relative; z-index: 1">
     <SplashPage v-if="screen === 'splash'" />
-    <LoginPage v-else-if="screen === 'login'" @login="login" @guest="enterGuest" />
+    <LoginPage v-else-if="screen === 'login'" @login="login" @submit="emailLogin" @signup="screen = 'signup'" @guest="enterGuest" />
+    <SignupPage v-else-if="screen === 'signup'" @done="signupDone" @login="screen = 'login'" />
     <OAuthPage v-else-if="screen === 'oauth'" @done="screen = 'onboard'" />
     <OnboardPage v-else-if="screen === 'onboard'" @done="screen = 'app'; route = 'dash'" />
   </div>
@@ -67,9 +92,12 @@ function quickThrow(text) {
   <template v-else>
     <AppShell
       :route="route" :guest="guest"
+      :user-name="userName"
+      :incoming-talisman="incomingTalisman"
       @set-route="setRoute"
       @logout="guest ? (screen = 'login') : (route = 'settings')"
       @quick-throw="quickThrow"
+      @check-talisman="checkTalisman"
     >
       <DashboardPage v-if="route === 'dash'" :guest="guest" @new="route = 'workspace'" />
       <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" @end="detailOpen = true" />
@@ -80,6 +108,7 @@ function quickThrow(text) {
 
     <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openCard = null; detailOpen = true" @bookmark="c => { const idx = cards.findIndex(x => x.id === c.id); if (idx > -1) cards[idx] = { ...cards[idx], bookmarked: c.bookmarked } }" />
     <CardDetailView v-if="detailOpen" @close="detailOpen = false; route = 'records'" @bookmark="cards.unshift({ id: Date.now(), date: '2026년 5월 20일', title: '오늘은 사실보다 해석이 지배했어요', remember: '해석 42% · 핵심 트리거: 친구가 답장 안 했다', mood: 'interpretation', bookmarked: true })" />
+    <TalismanReveal v-if="revealing && incomingTalisman" :talisman="incomingTalisman" @close="collectTalisman" />
     <ToastMsg v-if="toast" :msg="toast" />
   </template>
 </template>
