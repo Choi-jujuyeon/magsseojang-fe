@@ -2,11 +2,13 @@
 // 상세보기 — 세션 분석 리포트 (손그림 낙서 스타일)
 import { ref } from 'vue'
 import SketchBox from './SketchBox.vue'
-import { NODE_TYPES } from '../data/demo.js'
+import SketchButton from './SketchButton.vue'
+import { NODE_TYPES, ACTIONS } from '../data/demo.js'
 
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'bookmark'])
 
 const scrollEl = ref(null)
+const starred = ref(false)
 
 /* Node 유형 비율 */
 const NODE_RATIO = [
@@ -63,6 +65,23 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
 
       <div ref="scrollEl" class="dt-scroll">
         <div class="dt-in">
+
+          <!-- ⓪ 분석 리포트 타이틀 -->
+          <div style="position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 4px; gap: 6px">
+            <SketchBox fill="var(--card)" :radius="18" filter="wobB" :sw="2.4" style="display: inline-flex">
+              <div class="dt-titlebar">
+                <span class="hand dt-report-label">분석 리포트</span>
+              </div>
+            </SketchBox>
+            <button class="dt-star" :class="{ on: starred }" @click.stop="starred = !starred; if (starred) emit('bookmark')">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                <path d="M12 2 L14.9 9.1 L22.5 9.7 L17 14.5 L18.7 22 L12 18 L5.3 22 L7 14.5 L1.5 9.7 L9.1 9.1 Z"
+                  :fill="starred ? '#e8763c' : 'none'"
+                  :stroke="starred ? '#e8763c' : '#b8a98c'"
+                  stroke-width="1.8" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
 
           <!-- ① 헤더 카드 — 타이틀 + Node 유형 비율(좌) / 핵심 트리거(우) -->
           <SketchBox fill="var(--card)" :radius="22" filter="wobC" :sw="2.6">
@@ -173,20 +192,41 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
               </div>
             </SketchBox>
 
-            <SketchBox fill="var(--card)" :radius="20" filter="wobA" :sw="2.4">
-              <div class="dt-pad">
-                <div class="dt-card-label">AI 분석 요약</div>
-                <p class="dt-summary">
-                  오늘 사고 흐름의 시작은 친구의 답장이었지만, 실제로 복잡하게 만든 건 여러 일정이 겹친 상황이었어요.
-                </p>
-                <SketchBox fill="#ede7f7" :radius="14" filter="wobD" :sw="2">
-                  <div class="dt-callout">
-                    답장 안 함 → 무시당함처럼 상황을 빠르게 해석으로 연결하는 패턴이 오늘 두드러졌어요.
-                  </div>
-                </SketchBox>
-              </div>
-            </SketchBox>
+            <div style="position: relative; display: flex; flex-direction: column;">
+              <SketchBox fill="var(--card)" :radius="20" filter="wobA" :sw="2.4">
+                <div class="dt-pad">
+                  <div class="dt-card-label">AI 분석 요약</div>
+                  <p class="dt-summary">
+                    오늘 사고 흐름의 시작은 친구의 답장이었지만, 실제로 복잡하게 만든 건 여러 일정이 겹친 상황이었어요.
+                  </p>
+                  <SketchBox fill="#ede7f7" :radius="14" filter="wobD" :sw="2">
+                    <div class="dt-callout">
+                      답장 안 함 → 무시당함처럼 상황을 빠르게 해석으로 연결하는 패턴이 오늘 두드러졌어요.
+                    </div>
+                  </SketchBox>
+                </div>
+              </SketchBox>
+            </div>
           </div>
+
+          <!-- ④ 이만큼만 해볼까요 -->
+          <SketchBox fill="var(--card)" :radius="20" filter="wobA" :sw="2.4">
+            <div class="dt-pad">
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px">
+                <svg width="20" height="20" viewBox="0 0 100 100"><path d="M50 90 L50 44" fill="none" stroke="#5aa860" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 58 Q26 56 22 32 Q48 30 50 56" fill="none" stroke="#5aa860" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 50 Q74 46 80 24 Q54 24 50 48" fill="none" stroke="#5aa860" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="hand" style="font-size: 20px">이만큼만 해볼까요?</span>
+              </div>
+              <p style="font-size: 13px; color: var(--ink-soft); font-weight: 600; margin: 0 0 14px">머리가 복잡할수록 작게. <b style="color: #5aa860">딱 하나만</b> 골라도 충분해요.</p>
+              <div style="display: flex; flex-direction: column; gap: 10px">
+                <div v-for="a in ACTIONS" :key="a.title" style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(184,169,140,0.15)">
+                  <div>
+                    <div class="hand" style="font-size: 16px; font-weight: 700; color: var(--ink)">{{ a.title }}</div>
+                    <div style="font-size: 13px; color: var(--ink-soft); margin-top: 2px; font-weight: 500">{{ a.desc }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </SketchBox>
 
         </div>
       </div>
@@ -222,6 +262,20 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
   border: 3px solid var(--ink); border-radius: 24px;
   filter: url(#wobC);
 }
+.dt-titlebar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 18px;
+}
+.dt-report-label {
+  font-size: 28px; font-weight: 700; color: var(--ink);
+}
+.dt-star {
+  background: none; border: none; cursor: pointer; padding: 4px; line-height: 0;
+  transition: transform .15s;
+}
+.dt-star:hover { transform: scale(1.15); }
+.dt-star.on svg path { filter: drop-shadow(0 0 4px rgba(232,118,60,.4)); }
+
 .dt-close {
   position: absolute; top: -19px; right: -19px; z-index: 10;
   width: 38px; height: 38px; border-radius: 50%;
@@ -232,7 +286,17 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
 .dt-scroll { flex: 1; overflow-y: auto; min-height: 0; }
 .dt-scroll::-webkit-scrollbar { width: 8px; }
 .dt-scroll::-webkit-scrollbar-thumb { background: rgba(63,55,44,.18); border-radius: 8px; }
-.dt-in { padding: 26px 26px 36px; display: flex; flex-direction: column; gap: 18px; }
+.dt-in {
+  padding: 26px 26px 36px; display: flex; flex-direction: column; gap: 18px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 31px,
+    rgba(180, 160, 120, 0.18) 31px,
+    rgba(180, 160, 120, 0.18) 32px
+  );
+  background-attachment: local;
+}
 
 .dt-pad { padding: 20px 22px; }
 
@@ -281,6 +345,13 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
 .dt-tl-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; border: 2px solid var(--ink); }
 .dt-tl-labels { display: flex; justify-content: space-between; font-size: 15px; color: var(--ink-soft); margin-top: 6px; }
 .dt-summary { font-size: 14.5px; line-height: 1.75; color: #2f2920; margin: 0 0 16px; font-weight: 500; }
+.dt-save-btn {
+  border: 1.5px solid #e8763c; background: none; border-radius: 10px;
+  padding: 7px 16px; font-size: 13px; font-weight: 700; color: #e8763c;
+  cursor: pointer; font-family: var(--body);
+}
+.dt-save-btn:hover { background: rgba(232,118,60,.08); }
+
 .dt-callout {
   padding: 14px 16px; font-size: 13.5px; line-height: 1.65; font-weight: 600;
   color: #5a4a8a;

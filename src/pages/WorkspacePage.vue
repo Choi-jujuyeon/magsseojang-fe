@@ -5,11 +5,11 @@ import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import ScatterBg from '../components/ScatterBg.vue'
 import Doodles from '../components/Doodles.vue'
-import MindMapTree from '../components/MindMapTree.vue'
 import ResultChat from '../components/ResultChat.vue'
 import QuestionsModal from '../components/QuestionsModal.vue'
-import NodePopupModal from '../components/NodePopupModal.vue'
-import { DUMP_TEXT, SEGMENTS, NODE_TYPES, LOADING_MSGS } from '../data/demo.js'
+import { DUMP_TEXT, SEGMENTS, NODE_TYPES, NODE_HINTS, LOADING_MSGS } from '../data/demo.js'
+
+const emit = defineEmits(['end'])
 
 const props = defineProps({
   guest: Boolean,
@@ -20,6 +20,23 @@ const text = ref(props.initialText)
 const phase = ref('input')      // input | questions | loading | result
 const msg = ref(0)
 const popNode = ref(null)
+
+const WS_GRAPH_NODES = [
+  { x: 8,   y: 26,  text: '친구가 답장 안 했다',         type: 'fact',           hero: true },
+  { x: 8,   y: 116, text: '자격증 시험이 며칠 안 남음',   type: 'fact' },
+  { x: 8,   y: 206, text: '가족이 시간이 되는 것처럼 말함', type: 'fact' },
+  { x: 256, y: 62,  text: '나를 무시하는 것 같다',        type: 'interpretation' },
+  { x: 256, y: 158, text: '내 결정이 안 중요한 듯',       type: 'interpretation' },
+  { x: 458, y: 104, text: '다 짜증난다',                  type: 'emotion' },
+  { x: 500, y: 208, text: '10분 뒤 다시 확인',            type: 'action' },
+]
+const WS_LEGEND = [
+  { ko: '사실',  color: NODE_TYPES.fact.color },
+  { ko: '해석',  color: NODE_TYPES.interpretation.color },
+  { ko: '감정',  color: NODE_TYPES.emotion.color },
+  { ko: '걱정',  color: NODE_TYPES.worry.color },
+  { ko: '행동',  color: NODE_TYPES.action.color },
+]
 
 const valid = computed(() => text.value.trim().length >= 6)
 
@@ -63,6 +80,8 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
       <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px; padding-top: 4px">
         <Doodles type="pencil" :size="28" color="#e8763c" />
         <h1 class="hand" style="font-size: clamp(28px, 3vw, 38px); margin: 0; white-space: nowrap">새로 쓰기</h1>
+        <div style="flex: 1" />
+        <SketchButton v-if="phase === 'result'" fill="#e8763c" stroke="#3f372c" color="#fff" :radius="14" :sw="2.2" filter="wobB" @click="emit('end'); phase = 'input'; popNode = null">대화 종료하기</SketchButton>
       </div>
       <p style="font-size: 14.5px; color: var(--ink-soft); font-weight: 500; margin: 0 0 18px">
         아래에 엉킨 생각을 던지면, 위에 사고 흐름이 펼쳐져요.
@@ -137,12 +156,73 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
             </div>
 
             <!-- 사고 흐름 -->
-            <div style="margin-top: 20px">
-              <div style="margin-bottom: 16px">
-                <span class="hand" style="font-size: 23px; white-space: nowrap">사고 흐름</span>
-                <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-top: 2px; margin-bottom: 12px">Node-Relation 연결 구조 · 노드를 누르면 자세히 볼 수 있어요</div>
-              </div>
-              <MindMapTree @node="popNode = $event" />
+            <div style="margin-top: 20px; position: relative">
+              <SketchBox fill="var(--card)" :radius="22" filter="wobA" :sw="2.8">
+                <div style="padding: 18px 20px">
+                  <div class="hand" style="font-size: 23px; white-space: nowrap; margin-bottom: 2px">사고 흐름</div>
+                  <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-bottom: 12px">Node-Relation 연결 구조 · 노드를 누르면 자세히 볼 수 있어요</div>
+                  <div style="display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px">
+                    <span v-for="l in WS_LEGEND" :key="l.ko" class="dotchip" style="font-weight: 600">
+                      <span style="width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex-shrink: 0" :style="{ background: l.color }" />
+                      <span style="font-size: 13px">{{ l.ko }}</span>
+                    </span>
+                  </div>
+                  <div style="overflow-x: auto">
+                    <div style="position: relative; width: 640px; height: 270px">
+                      <svg width="640" height="270" viewBox="0 0 640 270" fill="none" style="position: absolute; inset: 0">
+                        <path d="M160 44 C 205 44, 212 76, 254 76" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
+                        <path d="M160 48 C 215 64, 200 160, 254 172" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
+                        <path d="M175 220 C 215 216, 218 186, 254 178" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
+                        <path d="M180 132 C 330 138, 390 122, 456 120" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
+                        <path d="M398 78 C 430 82, 440 100, 456 114" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
+                        <path d="M520 134 C 530 168, 520 192, 540 206" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
+                        <text x="196" y="38" class="ws-edge-label hand">해석유형</text>
+                        <text x="186" y="110" class="ws-edge-label hand">해석유형</text>
+                        <text x="208" y="200" class="ws-edge-label hand">해석유형</text>
+                        <text x="310" y="125" class="ws-edge-label hand">감정유형</text>
+                        <text x="416" y="88" class="ws-edge-label hand">감정유형</text>
+                        <text x="532" y="176" class="ws-edge-label hand">행동의도</text>
+                      </svg>
+                      <button
+                        v-for="(n, i) in WS_GRAPH_NODES" :key="i"
+                        class="tap ws-gnode"
+                        :class="{ hero: n.hero }"
+                        :style="{
+                          left: n.x + 'px', top: n.y + 'px',
+                          background: NODE_TYPES[n.type].soft,
+                          borderColor: NODE_TYPES[n.type].color,
+                        }"
+                        @click="popNode = n"
+                      >{{ n.text }}</button>
+                    </div>
+                  </div>
+                </div>
+              </SketchBox>
+              <!-- 노드 클릭 시 박스 내부 오버레이 -->
+                <div v-if="popNode" style="position: absolute; inset: 0; z-index: 10; background: rgba(28,22,16,.75); border-radius: 22px; display: flex; align-items: center; justify-content: center; padding: 20px" @click="popNode = null">
+                  <div style="width: 100%; max-width: 400px; animation: popIn .3s cubic-bezier(.2,.8,.3,1.2) both" @click.stop>
+                    <SketchBox fill="var(--card)" :stroke="NODE_TYPES[popNode.type].color" :radius="20" filter="wobC" :sw="3">
+                      <div style="padding: 22px 22px 24px">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px">
+                          <span :style="{ width: '16px', height: '16px', borderRadius: '50%', background: NODE_TYPES[popNode.type].color, flexShrink: 0 }" />
+                          <span class="hand" :style="{ fontSize: '22px', color: NODE_TYPES[popNode.type].color }">{{ NODE_TYPES[popNode.type].ko }}</span>
+                        </div>
+                        <p style="font-size: 17px; line-height: 1.5; font-weight: 600; margin: 0 0 14px">{{ popNode.text }}</p>
+                        <div style="border-top: 2px dashed var(--line); padding-top: 12px">
+                          <p style="font-size: 13.5px; line-height: 1.65; margin: 0; color: var(--ink-soft); font-weight: 500">💬 {{ NODE_HINTS[popNode.type] }}</p>
+                        </div>
+                        <div style="margin-top: 16px">
+                          <button class="tap" :style="{ width: '100%', padding: '10px', borderRadius: '12px', border: 'none', background: NODE_TYPES[popNode.type].soft, fontWeight: 700, fontSize: '15px', cursor: 'pointer', color: 'var(--ink)' }" @click="popNode = null">닫기</button>
+                        </div>
+                      </div>
+                    </SketchBox>
+                  </div>
+                </div>
+            </div>
+
+            <!-- 대화 종료하기 버튼 -->
+            <div style="display: flex; justify-content: flex-end; margin-top: 16px">
+              <SketchButton fill="#e8763c" stroke="#3f372c" color="#fff" :radius="14" :sw="2.2" filter="wobB" @click="emit('end'); phase = 'input'; popNode = null">대화 종료하기</SketchButton>
             </div>
           </div>
 
@@ -186,6 +266,37 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
 
     <!-- 모달들 -->
     <QuestionsModal v-if="phase === 'questions'" @done="phase = 'loading'" />
-    <NodePopupModal v-if="popNode" :node="popNode" @close="popNode = null" />
   </div>
 </template>
+
+<style scoped>
+.ws-node-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgba(28, 22, 16, 0.72);
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.fade-enter-active, .fade-leave-active { transition: opacity .2s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+.ws-gnode {
+  position: absolute;
+  max-width: 170px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 2px solid;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #2f2920;
+  cursor: pointer;
+  background: none;
+}
+.ws-gnode.hero { border-width: 2.6px; box-shadow: 3px 3px 0 rgba(63,55,44,.18); }
+.ws-edge-label { font-size: 12px; fill: var(--ink-soft); }
+</style>

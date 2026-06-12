@@ -25,6 +25,7 @@ function pick(k) {
 </script>
 
 <template>
+  <Teleport to="body">
   <div class="modal-bg">
     <div style="width: 100%; max-width: 560px; animation: popIn .3s cubic-bezier(.2,.8,.3,1.2) both">
       <SketchBox fill="var(--card)" :radius="24" filter="wobC" :sw="3">
@@ -69,4 +70,5 @@ function pick(k) {
       </SketchBox>
     </div>
   </div>
+  </Teleport>
 </template>
