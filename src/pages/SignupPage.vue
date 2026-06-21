@@ -5,6 +5,7 @@ import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import ScatterBg from '../components/ScatterBg.vue'
 import Doodles from '../components/Doodles.vue'
+import { signup } from '../api/auth'
 
 const emit = defineEmits(['done', 'login'])
 
@@ -14,15 +15,32 @@ const pw = ref('')
 const pw2 = ref('')
 const showPw = ref(false)
 const agree = ref(false)
+const loading = ref(false)
+const errorMsg = ref('')
 
+// 백엔드 검증 규칙에 맞춤: nickname 2~20자 / password 8~64자
+const nickOk = computed(() => { const n = nick.value.trim().length; return n >= 2 && n <= 20 })
 const emailOk = computed(() => /.+@.+\..+/.test(email.value))
-const pwOk = computed(() => pw.value.length >= 8 && /[A-Z]/.test(pw.value) && /[^A-Za-z0-9]/.test(pw.value))
+const pwOk = computed(() => pw.value.length >= 8 && pw.value.length <= 64)
 const matchOk = computed(() => pw.value.length > 0 && pw.value === pw2.value)
-const valid = computed(() => nick.value.trim().length >= 1 && emailOk.value && pwOk.value && matchOk.value && agree.value)
+const valid = computed(() => nickOk.value && emailOk.value && pwOk.value && matchOk.value && agree.value)
 
-function submit() {
-  if (!valid.value) return
-  emit('done', { nick: nick.value.trim(), email: email.value })
+async function submit() {
+  if (!valid.value || loading.value) return
+  errorMsg.value = ''
+  loading.value = true
+  try {
+    await signup({ email: email.value, password: pw.value, nickname: nick.value.trim() })
+    // 가입 직후 토큰 발급 없음 → 로그인 페이지로 이동(이메일 전달해 프리필).
+    emit('done', { email: email.value })
+  } catch (e) {
+    const status = e.response?.status
+    errorMsg.value = status === 409 ? '이미 가입된 이메일이에요.'
+      : status === 400 ? '입력 정보를 다시 확인해 주세요.'
+      : '회원가입 중 문제가 발생했어요. 잠시 후 다시 시도해 주세요.'
+  } finally {
+    loading.value = false
+  }
 }
 
 const SCATTER = [
@@ -70,7 +88,8 @@ const SCATTER = [
             <div style="display: flex; flex-direction: column; gap: 11px; text-align: left">
               <label class="lg-field">
                 <span class="lg-label hand">닉네임</span>
-                <input v-model="nick" class="lg-input" placeholder="막써장에서 쓸 이름" maxlength="16" />
+                <input v-model="nick" class="lg-input" placeholder="막써장에서 쓸 이름" maxlength="20" />
+                <span v-if="nick && !nickOk" class="lg-hint">닉네임은 2~20자로 입력해 주세요</span>
               </label>
 
               <label class="lg-field">
@@ -82,10 +101,10 @@ const SCATTER = [
               <label class="lg-field">
                 <span class="lg-label hand">비밀번호</span>
                 <span style="position: relative; display: block">
-                  <input v-model="pw" :type="showPw ? 'text' : 'password'" class="lg-input" placeholder="대문자·특수문자 포함 8자 이상" autocomplete="new-password" />
+                  <input v-model="pw" :type="showPw ? 'text' : 'password'" class="lg-input" placeholder="8자 이상 64자 이하" autocomplete="new-password" />
                   <button type="button" class="lg-eye hand" @click="showPw = !showPw">{{ showPw ? '숨기기' : '보기' }}</button>
                 </span>
-                <span v-if="pw && !pwOk" class="lg-hint">대문자와 특수문자를 포함해 8자 이상이어야 해요</span>
+                <span v-if="pw && !pwOk" class="lg-hint">비밀번호는 8자 이상 64자 이하로 입력해 주세요</span>
               </label>
 
               <label class="lg-field">
@@ -104,15 +123,17 @@ const SCATTER = [
                 </span>
               </label>
 
+              <p v-if="errorMsg" class="lg-error">{{ errorMsg }}</p>
+
               <div style="margin-top: 6px">
                 <SketchButton
                   full big filter="wobB" style="font-size: 20px"
-                  :fill="valid ? '#5aa860' : '#e8d8b8'"
-                  :color="valid ? '#fff' : '#a59a84'"
-                  :disabled="!valid"
+                  :fill="valid && !loading ? '#5aa860' : '#e8d8b8'"
+                  :color="valid && !loading ? '#fff' : '#a59a84'"
+                  :disabled="!valid || loading"
                   @click="submit"
                 >
-                  가입하고 시작하기 →
+                  {{ loading ? '가입 중…' : '가입하기 →' }}
                 </SketchButton>
               </div>
 
@@ -146,6 +167,7 @@ const SCATTER = [
   border: none; background: none; cursor: pointer; font-size: 14px; color: var(--ink-soft);
 }
 .lg-hint { display: block; font-size: 12.5px; color: #e2553e; font-weight: 600; margin: 4px 0 0 4px }
+.lg-error { font-size: 13.5px; color: #e2553e; font-weight: 600; margin: 4px 2px 0; text-align: left }
 
 .su-agree { display: flex; align-items: center; gap: 9px; cursor: pointer; margin-top: 4px }
 .su-agree input { display: none }

@@ -12,7 +12,13 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": {
+      // 백엔드(Spring Boot, localhost:8080)로 프록시.
+      // axios baseURL은 비워두고(같은 오리진) 아래 prefix만 백엔드로 넘긴다.
+      "/auth": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+      },
+      "/user": {
         target: "http://localhost:8080",
         changeOrigin: true,
       },

@@ -18,11 +18,15 @@ import RecordsPage from './pages/RecordsPage.vue'
 import CommunityPage from './pages/CommunityPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import { PAST_CARDS } from './data/demo.js'
+import { useAuthStore } from './stores/auth'
+
+const auth = useAuthStore()
 
 const screen = ref('splash')   // splash | login | signup | oauth | onboard | app
 const route = ref('dash')      // dash | workspace | records | community | settings
 const guest = ref(false)
 const userName = ref('')        // 로그인한 사용자 닉네임
+const signupEmail = ref('')     // 가입 완료 후 로그인 페이지에 프리필할 이메일
 const cards = ref([...PAST_CARDS])
 const toast = ref(null)
 const openCard = ref(null)
@@ -44,8 +48,12 @@ function collectTalisman() {
 let splashTimer
 onMounted(() => {
   splashTimer = setTimeout(() => { if (screen.value === 'splash') screen.value = 'login' }, 2100)
+  window.addEventListener('msj:unauthorized', handleUnauthorized)
 })
-onUnmounted(() => clearTimeout(splashTimer))
+onUnmounted(() => {
+  clearTimeout(splashTimer)
+  window.removeEventListener('msj:unauthorized', handleUnauthorized)
+})
 
 function showToast(m) {
   toast.value = m
@@ -53,17 +61,27 @@ function showToast(m) {
 }
 
 function login() { guest.value = false; screen.value = 'oauth' }
-function emailLogin(payload) {
+function emailLogin(user) {
+  // LoginPage가 /user/me 응답(user 객체)을 넘겨줌
   guest.value = false
-  userName.value = (payload?.email || '').split('@')[0] || ''
+  userName.value = user?.nickname || ''
   screen.value = 'app'; route.value = 'dash'
 }
 function signupDone(payload) {
-  userName.value = payload?.nick || ''
-  screen.value = 'onboard'
+  // 가입 직후 토큰 발급 없음 → 로그인 페이지로 (이메일 프리필)
+  signupEmail.value = payload?.email || ''
+  screen.value = 'login'
 }
 function enterGuest() { guest.value = true; userName.value = ''; screen.value = 'app'; route.value = 'dash' }
-function logout() { guest.value = false; screen.value = 'login'; route.value = 'dash' }
+function logout() { auth.clearAuth(); guest.value = false; userName.value = ''; screen.value = 'login'; route.value = 'dash' }
+
+function handleUnauthorized() {
+  // 토큰 만료(401): axios 인터셉터가 토큰을 비우고 이 이벤트를 발생 → 로그인 화면으로
+  guest.value = false
+  userName.value = ''
+  screen.value = 'login'
+  route.value = 'dash'
+}
 
 function setRoute(r) {
   if (r !== 'workspace') prefillText.value = ''
@@ -82,7 +100,7 @@ function quickThrow(text) {
   <!-- 진입 화면 (앱 진입 전) -->
   <div v-if="screen !== 'app'" class="entry" style="display: flex; flex-direction: column; height: 100%; position: relative; z-index: 1">
     <SplashPage v-if="screen === 'splash'" />
-    <LoginPage v-else-if="screen === 'login'" @login="login" @submit="emailLogin" @signup="screen = 'signup'" @guest="enterGuest" />
+    <LoginPage v-else-if="screen === 'login'" :initial-email="signupEmail" @login="login" @submit="emailLogin" @signup="signupEmail = ''; screen = 'signup'" @guest="enterGuest" />
     <SignupPage v-else-if="screen === 'signup'" @done="signupDone" @login="screen = 'login'" />
     <OAuthPage v-else-if="screen === 'oauth'" @done="screen = 'onboard'" />
     <OnboardPage v-else-if="screen === 'onboard'" @done="screen = 'app'; route = 'dash'" />
