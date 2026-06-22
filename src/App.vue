@@ -19,6 +19,7 @@ import CommunityPage from './pages/CommunityPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import { PAST_CARDS } from './data/demo.js'
 import { useAuthStore } from './stores/auth'
+import { sendHeartbeat } from './api/community'
 
 const auth = useAuthStore()
 
@@ -45,13 +46,33 @@ function collectTalisman() {
   incomingTalisman.value = null
 }
 
+// 활동상태(presence) heartbeat — 로그인 상태에서 30초마다 호출해 친구들의 isActive 판단 근거가 된다.
+let heartbeatTimer = null
+function startHeartbeat() {
+  if (guest.value || !auth.isAuthenticated) return
+  stopHeartbeat()
+  sendHeartbeat().catch(() => {})            // 진입 즉시 1회 (실패는 조용히 무시 — 401이면 인터셉터가 처리)
+  heartbeatTimer = setInterval(() => { sendHeartbeat().catch(() => {}) }, 30000)
+}
+function stopHeartbeat() {
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
+}
+
 let splashTimer
 onMounted(() => {
-  splashTimer = setTimeout(() => { if (screen.value === 'splash') screen.value = 'login' }, 2100)
   window.addEventListener('msj:unauthorized', handleUnauthorized)
+  // 새로고침/재진입 시 저장된 토큰이 있으면 스플래시/로그인을 건너뛰고 바로 앱으로 복귀.
+  if (auth.isAuthenticated) {
+    userName.value = auth.user?.nickname || ''
+    screen.value = 'app'; route.value = 'dash'
+    startHeartbeat()
+    return
+  }
+  splashTimer = setTimeout(() => { if (screen.value === 'splash') screen.value = 'login' }, 2100)
 })
 onUnmounted(() => {
   clearTimeout(splashTimer)
+  stopHeartbeat()
   window.removeEventListener('msj:unauthorized', handleUnauthorized)
 })
 
@@ -66,6 +87,7 @@ function emailLogin(user) {
   guest.value = false
   userName.value = user?.nickname || ''
   screen.value = 'app'; route.value = 'dash'
+  startHeartbeat()
 }
 function signupDone(payload) {
   // 가입 직후 토큰 발급 없음 → 로그인 페이지로 (이메일 프리필)
@@ -73,10 +95,11 @@ function signupDone(payload) {
   screen.value = 'login'
 }
 function enterGuest() { guest.value = true; userName.value = ''; screen.value = 'app'; route.value = 'dash' }
-function logout() { auth.clearAuth(); guest.value = false; userName.value = ''; screen.value = 'login'; route.value = 'dash' }
+function logout() { stopHeartbeat(); auth.clearAuth(); guest.value = false; userName.value = ''; screen.value = 'login'; route.value = 'dash' }
 
 function handleUnauthorized() {
   // 토큰 만료(401): axios 인터셉터가 토큰을 비우고 이 이벤트를 발생 → 로그인 화면으로
+  stopHeartbeat()
   guest.value = false
   userName.value = ''
   screen.value = 'login'
@@ -120,7 +143,7 @@ function quickThrow(text) {
       <DashboardPage v-if="route === 'dash'" :guest="guest" @new="route = 'workspace'" />
       <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" @end="detailOpen = true" />
       <RecordsPage v-else-if="route === 'records'" :cards="cards" @open-card="openCard = $event" />
-      <CommunityPage v-else-if="route === 'community'" />
+      <CommunityPage v-else-if="route === 'community'" :guest="guest" />
       <SettingsPage v-else-if="route === 'settings'" :guest="guest" @logout="logout" />
     </AppShell>
 

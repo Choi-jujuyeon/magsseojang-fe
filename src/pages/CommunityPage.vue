@@ -1,58 +1,291 @@
 <script setup>
-// 커뮤니티 — 친구들의 활동 엿보기
-import { ref } from 'vue'
+// 커뮤니티 — 친구들의 활동 엿보기 (백엔드 /friends · /talismans · /me 연동)
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import Doodles from '../components/Doodles.vue'
 import ReportNotification from '../components/ReportNotification.vue'
+import ToastMsg from '../components/ToastMsg.vue'
+import {
+  fetchFriendCode,
+  sendFriendRequest,
+  fetchFriendRequests,
+  acceptFriendRequest,
+  rejectFriendRequest,
+  fetchFriends,
+  fetchActiveFriendCount,
+  deleteFriend,
+  sendTalisman,
+  fetchReceivedTalismans,
+  fetchUnreadTalismans,
+  markTalismanRead,
+} from '../api/community'
 
+const props = defineProps({ guest: { type: Boolean, default: false } })
+
+/* ──────────── 화면 상태 ──────────── */
+const loading = ref(true)
+const errorMsg = ref('')
+
+const friends = ref([])          // GET /friends 원본
+const activeCount = ref(null)    // GET /friends/active-count (응답 형태가 불확실 → 방어적으로 읽음)
+const requests = ref([])         // GET /friends/requests
+const myCode = ref('')           // GET /me/friend-code
+const received = ref([])         // GET /talismans/received
+const unreadCount = ref(0)       // GET /talismans/unread → count
+
+/* ──────────── 토스트 ──────────── */
+const toast = ref('')
+let toastTimer = null
+function showToast(m) {
+  toast.value = m
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { toast.value = '' }, 1800)
+}
+
+/* ──────────── 표시용 가공 ──────────── */
+const DECOS = ['heart', 'sparkle', 'sprout', 'spiral', 'sun', 'sparkle']
+const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
+const ACCENT_BY_COLOR = {
+  '#ffd6e4': '#e2553e', '#d6eaff': '#4a90d9', '#fff3d6': '#e8763c',
+  '#d6f5d8': '#5aa860', '#ece6ff': '#7a64bf', '#fde8f5': '#d96cb0',
+}
+function accentFor(color) { return ACCENT_BY_COLOR[(color || '').toLowerCase()] || '#c75e28' }
+function fmtDate(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`
+}
+
+const friendCards = computed(() => friends.value.map((f, i) => ({
+  id: f.id,                                   // = 사용자 id (삭제·부적발송 대상)
+  name: f.nickname,
+  mood: f.statusMessage || '오늘도 막써장에서',
+  color: f.themeColor || '#efe9df',
+  accent: f.accentColor || '#b8a98c',
+  active: !!f.isActive,
+  deco: DECOS[i % DECOS.length],
+  // pendingReport: 친구가 막 완성한 기록 → 부적을 보낼 수 있다는 신호.
+  // id/문자열이면 그 값이 recordId, boolean이면 별도 recordId 필드를 사용.
+  showReport: !!f.pendingReport,
+  recordId: (typeof f.pendingReport === 'number' || typeof f.pendingReport === 'string')
+    ? f.pendingReport : (f.recordId ?? null),
+})))
+const activeFriends = computed(() => friendCards.value.filter(f => f.active))
+const activeCountDisplay = computed(() => activeCount.value ?? activeFriends.value.length)
+
+const talismanCards = computed(() => received.value.map(t => ({
+  id: t.id,
+  from: t.fromNickname,
+  note: t.message,
+  color: t.themeColor || '#fff3d6',
+  accent: accentFor(t.themeColor),
+  date: fmtDate(t.createdAt),
+  isRead: t.isRead,
+})))
+
+/* ──────────── 로딩 ──────────── */
+function readCount(data) {
+  if (typeof data === 'number') return data
+  return data?.count ?? data?.activeCount ?? data?.active ?? null
+}
+async function loadFriends() {
+  const { data } = await fetchFriends()
+  friends.value = Array.isArray(data) ? data : []
+}
+async function loadActiveCount() {
+  try { activeCount.value = readCount((await fetchActiveFriendCount()).data) }
+  catch { activeCount.value = null }
+}
+async function loadRequests() {
+  try { const { data } = await fetchFriendRequests(); requests.value = Array.isArray(data) ? data : [] }
+  catch { requests.value = [] }
+}
+async function loadCode() {
+  try { myCode.value = (await fetchFriendCode()).data?.code || '' }
+  catch { myCode.value = '' }
+}
+async function loadUnread() {
+  try {
+    const { data } = await fetchUnreadTalismans()
+    unreadCount.value = data?.count ?? (Array.isArray(data?.items) ? data.items.length : 0)
+  } catch { unreadCount.value = 0 }
+}
+async function loadReceived() {
+  try { const { data } = await fetchReceivedTalismans(); received.value = Array.isArray(data) ? data : [] }
+  catch { received.value = [] }
+}
+
+async function loadAll() {
+  if (props.guest) { loading.value = false; return }
+  loading.value = true
+  errorMsg.value = ''
+  try {
+    // 친구 목록은 핵심이라 실패하면 에러 화면, 나머지는 개별 try/catch로 조용히 처리.
+    await Promise.all([loadFriends(), loadActiveCount(), loadRequests(), loadCode(), loadUnread()])
+  } catch {
+    errorMsg.value = '친구 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
+  } finally {
+    loading.value = false
+  }
+}
+
+let refreshTimer = null
+onMounted(() => {
+  loadAll()
+  // 보고 있는 동안 친구의 활동 상태(isActive)를 최신으로 유지.
+  if (!props.guest) {
+    refreshTimer = setInterval(() => { loadFriends().catch(() => {}); loadActiveCount() }, 30000)
+  }
+})
+onUnmounted(() => {
+  if (refreshTimer) clearInterval(refreshTimer)
+  clearTimeout(toastTimer)
+})
+
+/* ──────────── 친구 추가(요청 보내기) 모달 ──────────── */
 const showInvite = ref(false)
 const friendCode = ref('')
 const invited = ref(false)
-
-function submitInvite() {
-  if (!friendCode.value.trim()) return
-  invited.value = true
+const inviting = ref(false)
+const inviteError = ref('')
+async function submitInvite() {
+  const code = friendCode.value.trim()
+  if (!code || inviting.value) return
+  inviting.value = true
+  inviteError.value = ''
+  try {
+    await sendFriendRequest(code)
+    invited.value = true
+  } catch (e) {
+    const s = e.response?.status
+    inviteError.value = s === 404 ? '그런 친구 코드를 찾지 못했어요.'
+      : s === 409 ? '이미 친구이거나 요청을 보낸 상태예요.'
+      : s === 400 ? '코드 형식을 확인해 주세요.'
+      : '요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요.'
+  } finally {
+    inviting.value = false
+  }
 }
 function closeInvite() {
   showInvite.value = false
   friendCode.value = ''
   invited.value = false
+  inviteError.value = ''
+}
+async function copyCode() {
+  if (!myCode.value) return
+  try {
+    await navigator.clipboard.writeText(myCode.value)
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = myCode.value
+    document.body.appendChild(ta)
+    ta.select()
+    try { document.execCommand('copy') } catch { /* 폴백도 실패 */ }
+    document.body.removeChild(ta)
+  }
+  showToast('친구 코드를 복사했어요')
 }
 
-// 부적 보내기 모달
-const talismanFor = ref(null)   // 대상 친구
+/* ──────────── 받은 친구 요청 모달 ──────────── */
+const showRequests = ref(false)
+const busyReq = ref(null)   // 처리 중인 요청 id
+async function accept(req) {
+  if (busyReq.value) return
+  busyReq.value = req.id
+  try {
+    await acceptFriendRequest(req.id)
+    requests.value = requests.value.filter(r => r.id !== req.id)
+    showToast(`${req.requesterNickname}님과 친구가 됐어요`)
+    await Promise.all([loadFriends(), loadActiveCount()])
+  } catch {
+    showToast('요청 처리에 실패했어요')
+  } finally {
+    busyReq.value = null
+  }
+}
+async function reject(req) {
+  if (busyReq.value) return
+  busyReq.value = req.id
+  try {
+    await rejectFriendRequest(req.id)
+    requests.value = requests.value.filter(r => r.id !== req.id)
+  } catch {
+    showToast('요청 처리에 실패했어요')
+  } finally {
+    busyReq.value = null
+  }
+}
+
+/* ──────────── 부적 보내기 모달 ──────────── */
+const talismanFor = ref(null)
 const talismanSent = ref(false)
+const sending = ref(false)
+const talismanError = ref('')
 function openTalisman(f) {
   talismanFor.value = f
   talismanSent.value = false
+  talismanError.value = ''
 }
-function sendTalisman() { talismanSent.value = true }
+async function submitTalisman() {
+  const f = talismanFor.value
+  if (!f || sending.value) return
+  if (f.recordId == null) { talismanError.value = '아직 보낼 수 있는 기록이 없어요.'; return }
+  sending.value = true
+  talismanError.value = ''
+  try {
+    await sendTalisman({ receiverId: f.id, recordId: f.recordId })
+    talismanSent.value = true
+    await loadFriends()   // pendingReport 상태 갱신
+  } catch (e) {
+    talismanError.value = e.response?.status === 409
+      ? '이미 이 기록에 부적을 보냈어요.'
+      : '부적을 보내지 못했어요. 잠시 후 다시 시도해 주세요.'
+  } finally {
+    sending.value = false
+  }
+}
 function closeTalisman() {
   talismanFor.value = null
   talismanSent.value = false
+  talismanError.value = ''
 }
 
-// 부적북 — 받은 부적 모음
+/* ──────────── 부적북(받은 부적) 모달 ──────────── */
 const showBook = ref(false)
-const TALISMANS = [
-  { from: '채린', date: '6월 9일', note: '오늘도 잘 버텼어!', color: '#ffd6e4', accent: '#e2553e' },
-  { from: '민준', date: '6월 7일', note: '생각 정리 천재!', color: '#d6eaff', accent: '#4a90d9' },
-  { from: '태희', date: '6월 4일', note: '산책 한 바퀴 어때?', color: '#fff3d6', accent: '#e8763c' },
-  { from: '채린', date: '5월 30일', note: '넌 잘하고 있어', color: '#ffd6e4', accent: '#e2553e' },
-  { from: '민준', date: '5월 26일', note: '걱정은 반으로!', color: '#d6eaff', accent: '#4a90d9' },
-  { from: '서연', date: '5월 21일', note: '맑은 날엔 같이 걷자', color: '#d6f5d8', accent: '#5aa860' },
-]
+async function openBook() {
+  showBook.value = true
+  await loadReceived()
+  // 부적북을 펼치면 안 읽은 부적을 읽음 처리하고 배지를 비운다.
+  const unread = received.value.filter(t => !t.isRead)
+  if (unread.length) {
+    await Promise.all(unread.map(t => markTalismanRead(t.id).catch(() => {})))
+    received.value = received.value.map(t => ({ ...t, isRead: true }))
+    unreadCount.value = 0
+  }
+}
 
-const FRIENDS = [
-  { name: '채린', mood: '오늘도 낙서 중..', color: '#ffd6e4', accent: '#e2553e', active: true, deco: 'heart', reportDone: true },
-  { name: '민준', mood: '생각 정리됐어요', color: '#d6eaff', accent: '#4a90d9', active: true, deco: 'sparkle', reportDone: true },
-  { name: '서연', mood: '기분 맑음 ☀️', color: '#d6f5d8', accent: '#5aa860', active: true, deco: 'sprout' },
-  { name: '유진', mood: '좀 복잡하네..', color: '#ece6ff', accent: '#7a64bf', active: false, deco: 'spiral' },
-  { name: '태희', mood: '산책하고 싶다', color: '#fff3d6', accent: '#e8763c', active: false, deco: 'sun', reportDone: true },
-  { name: '지우', mood: '기분이 묘해', color: '#fde8f5', accent: '#d96cb0', active: false, deco: 'sparkle' },
-]
-const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
+/* ──────────── 친구 삭제 확인 모달 ──────────── */
+const deleteTarget = ref(null)
+const deleting = ref(false)
+async function confirmDelete() {
+  const f = deleteTarget.value
+  if (!f || deleting.value) return
+  deleting.value = true
+  try {
+    await deleteFriend(f.id)
+    showToast(`${f.name}님과 친구를 끊었어요`)
+    deleteTarget.value = null
+    await Promise.all([loadFriends(), loadActiveCount()])
+  } catch {
+    showToast('삭제에 실패했어요')
+  } finally {
+    deleting.value = false
+  }
+}
+
+const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
 </script>
 
 <template>
@@ -76,10 +309,17 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
           <p class="hand" style="font-size: 13px; color: var(--ink-soft); margin: 0 0 2px; letter-spacing: 0.08em">WITH FRIENDS</p>
           <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">커뮤니티</h1>
         </div>
-        <!-- 부적북 버튼 -->
-        <div style="margin-left: auto; align-self: center">
+        <!-- 친구 요청 + 부적북 버튼 -->
+        <div v-if="!guest" style="margin-left: auto; align-self: center; display: flex; gap: 10px">
+          <SketchBox fill="#fff" :radius="16" filter="wobC" :sw="2.4">
+            <button class="bk-btn" @click="showRequests = true">
+              <Doodles type="heart" :size="20" color="#e2553e" />
+              <span class="hand" style="font-size: 18px">친구 요청</span>
+              <span v-if="requests.length" class="hand bk-count">{{ requests.length }}</span>
+            </button>
+          </SketchBox>
           <SketchBox fill="#fff3d6" :radius="16" filter="wobD" :sw="2.4">
-            <button class="bk-btn" @click="showBook = true">
+            <button class="bk-btn" @click="openBook">
               <span class="bk-btn-book" aria-hidden="true">
                 <svg width="30" height="26" viewBox="0 0 100 86">
                   <path d="M50 16 Q30 6 10 12 L10 70 Q30 64 50 74 Q70 64 90 70 L90 12 Q70 6 50 16 Z"
@@ -89,9 +329,9 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
                     fill="none" stroke="#c2ad8e" stroke-width="3" stroke-linecap="round" />
                 </svg>
                 <span class="bk-btn-charm"><Doodles type="talisman" :size="16" /></span>
+                <span v-if="unreadCount" class="bk-unread">{{ unreadCount }}</span>
               </span>
               <span class="hand" style="font-size: 18px">부적북</span>
-              <span class="hand bk-count">{{ TALISMANS.length }}</span>
             </button>
           </SketchBox>
         </div>
@@ -100,95 +340,132 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
         친구들이 지금 어떤 생각을 쓰고 있는지 살짝 엿봐요 👀
       </p>
 
-      <!-- 지금 활동 중 배너 -->
-      <SketchBox fill="#fef3e2" :radius="20" filter="wobB" :sw="2.6">
-        <div style="padding: 14px 20px; display: flex; align-items: center; gap: 14px">
-          <div class="float" style="flex-shrink: 0"><Doodles type="sun" :size="36" color="#e8763c" /></div>
-          <div>
-            <p class="hand" style="font-size: 20px; margin: 0 0 2px">지금 활동 중!</p>
-            <p style="font-size: 13px; color: var(--ink-soft); margin: 0; font-weight: 600">
-              <b style="color: #e8763c">3명</b>의 친구가 막써장에서 생각을 정리하고 있어요
-            </p>
-          </div>
-          <div style="margin-left: auto; display: flex">
-            <div
-              v-for="(c, i) in ['#ffd6e4', '#d6eaff', '#d6f5d8']" :key="i"
-              :style="{
-                width: '28px', height: '28px', borderRadius: '50%', background: c,
-                border: '2.5px solid var(--card)', marginLeft: i > 0 ? '-8px' : 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }"
-            >
-              <Doodles type="blob" :size="22" />
-            </div>
-          </div>
+      <!-- 게스트 안내 -->
+      <SketchBox v-if="guest" fill="var(--card)" :radius="20" filter="wobC" :sw="2.6">
+        <div style="padding: 40px 24px; text-align: center">
+          <Doodles type="heart" :size="52" color="#e8763c" />
+          <p class="hand" style="font-size: 24px; margin: 14px 0 6px; color: #c75e28">로그인하고 친구와 함께해요</p>
+          <p style="font-size: 14px; color: var(--ink-soft); font-weight: 500; line-height: 1.6">
+            친구를 추가하고 서로 부적을 주고받는 건<br />로그인한 뒤에 쓸 수 있어요.
+          </p>
         </div>
       </SketchBox>
 
-      <!-- 친구 그리드 -->
-      <div class="friends-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px">
-        <SketchBox
-          v-for="(f, i) in FRIENDS" :key="i"
-          fill="var(--card)" :radius="22" :filter="CARD_FILTERS[i]" :sw="2.6"
-        >
-          <div style="padding: 20px 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; position: relative">
-            <!-- 아바타 -->
-            <div style="position: relative">
-              <div :style="{
-                width: '72px', height: '72px', borderRadius: '50%', background: f.color,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                border: '2.5px dashed ' + f.accent,
-              }">
-                <Doodles type="blob" :size="58" />
-              </div>
-              <div style="position: absolute; top: -8px; right: -10px">
-                <Doodles :type="f.deco" :size="18" :color="f.accent" />
-              </div>
-              <div :style="{
-                position: 'absolute', bottom: '3px', right: '3px', width: '14px', height: '14px',
-                borderRadius: '50%', background: f.active ? '#5aa860' : '#ccc',
-                border: '2.5px solid var(--card)',
-              }" />
+      <!-- 로딩 -->
+      <SketchBox v-else-if="loading" fill="var(--card)" :radius="20" filter="wobB" :sw="2.6">
+        <div style="padding: 48px 24px; text-align: center">
+          <div class="float" style="display: inline-block"><Doodles type="spiral" :size="44" /></div>
+          <p class="hand" style="font-size: 20px; margin: 12px 0 0; color: var(--ink-soft)">친구들을 불러오는 중…</p>
+        </div>
+      </SketchBox>
+
+      <!-- 에러 -->
+      <SketchBox v-else-if="errorMsg" fill="var(--card)" :radius="20" filter="wobB" :sw="2.6">
+        <div style="padding: 40px 24px; text-align: center">
+          <Doodles type="cloud" :size="54" />
+          <p style="font-size: 15px; color: var(--ink-soft); font-weight: 500; margin: 14px 0 18px; line-height: 1.6">{{ errorMsg }}</p>
+          <div style="display: inline-block"><SketchButton fill="#e8763c" color="#fff" filter="wobB" @click="loadAll">다시 시도</SketchButton></div>
+        </div>
+      </SketchBox>
+
+      <template v-else>
+        <!-- 지금 활동 중 배너 -->
+        <SketchBox fill="#fef3e2" :radius="20" filter="wobB" :sw="2.6">
+          <div style="padding: 14px 20px; display: flex; align-items: center; gap: 14px">
+            <div class="float" style="flex-shrink: 0"><Doodles type="sun" :size="36" color="#e8763c" /></div>
+            <div>
+              <p class="hand" style="font-size: 20px; margin: 0 0 2px">지금 활동 중!</p>
+              <p style="font-size: 13px; color: var(--ink-soft); margin: 0; font-weight: 600">
+                <b style="color: #e8763c">{{ activeCountDisplay }}명</b>의 친구가 막써장에서 생각을 정리하고 있어요
+              </p>
             </div>
-            <!-- 이름 + 생각풍선(이름에서 흘러나와 구름으로) -->
-            <div style="position: relative; width: 100%; display: flex; justify-content: center">
-              <p class="hand" style="font-size: 22px; margin: 0; line-height: 1; white-space: nowrap">{{ f.name }}</p>
-              <div v-if="f.reportDone" style="position: absolute; left: calc(50% + 22px); bottom: -4px; z-index: 4">
-                <ReportNotification @click="openTalisman(f)" />
+            <div v-if="activeFriends.length" style="margin-left: auto; display: flex">
+              <div
+                v-for="(f, i) in activeFriends.slice(0, 3)" :key="f.id"
+                :style="{
+                  width: '28px', height: '28px', borderRadius: '50%', background: f.color,
+                  border: '2.5px solid var(--card)', marginLeft: i > 0 ? '-8px' : 0,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }"
+              >
+                <Doodles type="blob" :size="22" />
               </div>
-            </div>
-            <p style="font-size: 12.5px; color: var(--ink-soft); margin: 0; text-align: center; font-weight: 500; line-height: 1.45">{{ f.mood }}</p>
-            <div :style="{
-              display: 'inline-flex', alignItems: 'center', gap: '5px',
-              background: f.active ? f.color : 'var(--paper-2)', borderRadius: '30px',
-              padding: '4px 12px', border: '1.5px solid ' + (f.active ? f.accent : 'var(--line)'),
-            }">
-              <div :style="{ width: '7px', height: '7px', borderRadius: '50%', background: f.active ? f.accent : '#aaa' }" />
-              <span class="hand" :style="{ fontSize: '13px', color: f.active ? f.accent : 'var(--ink-soft)' }">{{ f.active ? '활동 중' : '최근 기록' }}</span>
             </div>
           </div>
         </SketchBox>
 
-        <!-- 친구 추가 카드 -->
-        <SketchBox fill="#f5f2ed" :radius="22" filter="wobB" :sw="2.6">
-          <button class="invite-card" @click="showInvite = true">
-            <div :style="{
-              width: '72px', height: '72px', borderRadius: '50%', background: '#ede9e2',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '2.5px dashed #b8a98c',
-            }">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
-                <path d="M12 5 V19 M5 12 H19" stroke="#b8a98c" stroke-width="3" stroke-linecap="round" />
-              </svg>
+        <!-- 친구 그리드 -->
+        <div class="friends-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px">
+          <SketchBox
+            v-for="(f, i) in friendCards" :key="f.id"
+            fill="var(--card)" :radius="22" :filter="CARD_FILTERS[i % CARD_FILTERS.length]" :sw="2.6"
+          >
+            <div style="padding: 20px 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; position: relative">
+              <!-- 친구 끊기 -->
+              <button class="fr-remove hand" title="친구 끊기" @click="deleteTarget = f">✕</button>
+              <!-- 아바타 -->
+              <div style="position: relative">
+                <div :style="{
+                  width: '72px', height: '72px', borderRadius: '50%', background: f.color,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  border: '2.5px dashed ' + f.accent,
+                }">
+                  <Doodles type="blob" :size="58" />
+                </div>
+                <div style="position: absolute; top: -8px; right: -10px">
+                  <Doodles :type="f.deco" :size="18" :color="f.accent" />
+                </div>
+                <div :style="{
+                  position: 'absolute', bottom: '3px', right: '3px', width: '14px', height: '14px',
+                  borderRadius: '50%', background: f.active ? '#5aa860' : '#ccc',
+                  border: '2.5px solid var(--card)',
+                }" />
+              </div>
+              <!-- 이름 + 부적 보내기 알림 -->
+              <div style="position: relative; width: 100%; display: flex; justify-content: center">
+                <p class="hand" style="font-size: 22px; margin: 0; line-height: 1; white-space: nowrap">{{ f.name }}</p>
+                <div v-if="f.showReport" style="position: absolute; left: calc(50% + 22px); bottom: -4px; z-index: 4">
+                  <ReportNotification @click="openTalisman(f)" />
+                </div>
+              </div>
+              <p style="font-size: 12.5px; color: var(--ink-soft); margin: 0; text-align: center; font-weight: 500; line-height: 1.45">{{ f.mood }}</p>
+              <div :style="{
+                display: 'inline-flex', alignItems: 'center', gap: '5px',
+                background: f.active ? f.color : 'var(--paper-2)', borderRadius: '30px',
+                padding: '4px 12px', border: '1.5px solid ' + (f.active ? f.accent : 'var(--line)'),
+              }">
+                <div :style="{ width: '7px', height: '7px', borderRadius: '50%', background: f.active ? f.accent : '#aaa' }" />
+                <span class="hand" :style="{ fontSize: '13px', color: f.active ? f.accent : 'var(--ink-soft)' }">{{ f.active ? '활동 중' : '최근 기록' }}</span>
+              </div>
             </div>
-            <p class="hand" style="font-size: 22px; margin: 0; line-height: 1; color: var(--ink)">친구 추가</p>
-            <p style="font-size: 12.5px; color: var(--ink-soft); margin: 0; text-align: center; font-weight: 500; line-height: 1.45">코드로 친구를 불러요</p>
-          </button>
-        </SketchBox>
-      </div>
+          </SketchBox>
+
+          <!-- 친구 추가 카드 -->
+          <SketchBox fill="#f5f2ed" :radius="22" filter="wobB" :sw="2.6">
+            <button class="invite-card" @click="showInvite = true">
+              <div :style="{
+                width: '72px', height: '72px', borderRadius: '50%', background: '#ede9e2',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                border: '2.5px dashed #b8a98c',
+              }">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 5 V19 M5 12 H19" stroke="#b8a98c" stroke-width="3" stroke-linecap="round" />
+                </svg>
+              </div>
+              <p class="hand" style="font-size: 22px; margin: 0; line-height: 1; color: var(--ink)">친구 추가</p>
+              <p style="font-size: 12.5px; color: var(--ink-soft); margin: 0; text-align: center; font-weight: 500; line-height: 1.45">코드로 친구를 불러요</p>
+            </button>
+          </SketchBox>
+        </div>
+
+        <!-- 친구가 아직 없을 때 -->
+        <p v-if="!friendCards.length" style="text-align: center; font-size: 13.5px; color: var(--ink-soft); font-weight: 500; margin-top: 18px">
+          아직 친구가 없어요. 친구 코드를 주고받아 서로를 불러봐요 🌱
+        </p>
+      </template>
     </div>
 
-    <!-- 친구 초대 모달 -->
+    <!-- 친구 초대(요청 보내기) 모달 -->
     <Teleport to="body">
       <div v-if="showInvite" class="modal-bg" @click="closeInvite">
         <div style="width: 100%; max-width: 420px; animation: popIn .3s cubic-bezier(.2,.8,.3,1.2) both" @click.stop>
@@ -201,27 +478,68 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
 
               <template v-if="!invited">
                 <p class="hand" style="font-size: 24px; margin: 0 0 6px; text-align: center; color: #c75e28">친구를 추가해봐요</p>
-                <p style="font-size: 13.5px; color: var(--ink-soft); margin: 0 0 20px; text-align: center; font-weight: 500; line-height: 1.5">
-                  친구의 코드를 입력하면<br />서로 응원할 수 있어요 ✉️
+                <p style="font-size: 13.5px; color: var(--ink-soft); margin: 0 0 16px; text-align: center; font-weight: 500; line-height: 1.5">
+                  친구의 코드를 입력하면<br />친구 요청을 보낼 수 있어요 ✉️
                 </p>
+
+                <!-- 내 친구 코드(공유용) -->
+                <div class="mycode">
+                  <div style="text-align: left">
+                    <div class="hand" style="font-size: 13px; color: var(--ink-soft)">내 친구 코드</div>
+                    <div class="hand" style="font-size: 20px; color: var(--ink); letter-spacing: 0.04em">{{ myCode || '발급 중…' }}</div>
+                  </div>
+                  <button class="mycode-copy hand" :disabled="!myCode" @click="copyCode">복사</button>
+                </div>
+
                 <input
                   v-model="friendCode"
                   class="hand inv-input"
-                  placeholder="친구 코드 입력 (예: MSJ-2026)"
+                  placeholder="친구 코드 입력 (예: MSJ-AB12CD)"
                   @keyup.enter="submitInvite"
                 />
-                <div style="margin-top: 18px">
-                  <SketchButton full fill="#e8763c" color="#fff" stroke="#3f372c" filter="wobB" @click="submitInvite">추가하기</SketchButton>
+                <p v-if="inviteError" class="lg-error" style="margin: 8px 2px 0">{{ inviteError }}</p>
+                <div style="margin-top: 16px">
+                  <SketchButton full fill="#e8763c" color="#fff" stroke="#3f372c" filter="wobB" :disabled="inviting" @click="submitInvite">
+                    {{ inviting ? '보내는 중…' : '친구 요청 보내기' }}
+                  </SketchButton>
                 </div>
               </template>
 
               <template v-else>
-                <p class="hand" style="font-size: 24px; margin: 0 0 8px; text-align: center; color: #c75e28">추가됐어요! 🎉</p>
+                <p class="hand" style="font-size: 24px; margin: 0 0 8px; text-align: center; color: #c75e28">요청을 보냈어요! 🎉</p>
                 <p style="font-size: 14px; color: var(--ink-soft); margin: 0 0 20px; text-align: center; font-weight: 500; line-height: 1.6">
-                  <b style="color: #e8763c">{{ friendCode }}</b> 님과<br />이제 서로 볼 수 있어요.
+                  <b style="color: #e8763c">{{ friendCode }}</b> 님이<br />수락하면 친구가 돼요.
                 </p>
                 <SketchButton full fill="var(--card)" filter="wobA" @click="closeInvite">닫기</SketchButton>
               </template>
+            </div>
+          </SketchBox>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- 받은 친구 요청 모달 -->
+    <Teleport to="body">
+      <div v-if="showRequests" class="modal-bg" @click="showRequests = false">
+        <div style="width: 100%; max-width: 440px; animation: popIn .3s cubic-bezier(.2,.8,.3,1.2) both" @click.stop>
+          <SketchBox fill="var(--card)" :radius="24" filter="wobC" :sw="3">
+            <div style="padding: 26px 24px 28px; position: relative">
+              <button class="inv-close hand" @click="showRequests = false">✕</button>
+              <p class="hand" style="font-size: 24px; margin: 0 0 16px; text-align: center; color: #c75e28">받은 친구 요청</p>
+
+              <p v-if="!requests.length" style="font-size: 14px; color: var(--ink-soft); text-align: center; font-weight: 500; padding: 18px 0">
+                아직 받은 요청이 없어요 🌿
+              </p>
+              <div v-else style="display: flex; flex-direction: column; gap: 10px">
+                <div v-for="req in requests" :key="req.id" class="req-row">
+                  <div style="flex: 1; min-width: 0">
+                    <div class="hand" style="font-size: 18px; line-height: 1.2">{{ req.requesterNickname }}</div>
+                    <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600">{{ fmtDate(req.createdAt) }}</div>
+                  </div>
+                  <button class="req-btn req-accept hand" :disabled="busyReq === req.id" @click="accept(req)">수락</button>
+                  <button class="req-btn req-reject hand" :disabled="busyReq === req.id" @click="reject(req)">거절</button>
+                </div>
+              </div>
             </div>
           </SketchBox>
         </div>
@@ -232,9 +550,7 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
     <Teleport to="body">
       <div v-if="talismanFor" class="modal-bg" @click="closeTalisman">
         <div class="tal-page" @click.stop>
-          <!-- 위쪽 마스킹 테이프 -->
           <span class="tal-tape" />
-          <!-- 모서리 연필 낙서 -->
           <span class="tal-doodle tal-doodle--tl"><Doodles type="sparkle" :size="26" color="#f0b429" /></span>
           <span class="tal-doodle tal-doodle--br"><Doodles type="spiral" :size="30" color="#cbbfa6" /></span>
 
@@ -247,14 +563,15 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
             <p class="hand" style="font-size: 24px; margin: 0 0 8px; text-align: center; color: var(--ink)">
               이 부적을 친구에게 보낼까요?
             </p>
-            <p style="font-size: 13.5px; color: var(--ink-soft); margin: 0 0 22px; text-align: center; font-weight: 500; line-height: 1.6">
+            <p style="font-size: 13.5px; color: var(--ink-soft); margin: 0 0 16px; text-align: center; font-weight: 500; line-height: 1.6">
               <b style="color: #e8763c">{{ talismanFor.name }}</b> 님이 완성한 기록에서 태어난<br />
               응원의 한마디가 이 부적에 담겨 있어요.<br />함께 나눠볼까요?
             </p>
+            <p v-if="talismanError" class="lg-error" style="margin: 0 2px 14px; text-align: center">{{ talismanError }}</p>
             <div style="display: flex; gap: 10px">
               <div style="flex: 1.3">
-                <SketchButton full fill="#e8763c" color="#fff" stroke="#3f372c" filter="wobB" @click="sendTalisman">
-                  <Doodles type="talisman" :size="20" /> 보내기
+                <SketchButton full fill="#e8763c" color="#fff" stroke="#3f372c" filter="wobB" :disabled="sending" @click="submitTalisman">
+                  <Doodles type="talisman" :size="20" /> {{ sending ? '보내는 중…' : '보내기' }}
                 </SketchButton>
               </div>
               <div style="flex: 1">
@@ -289,11 +606,14 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
                 <Doodles type="talisman" :size="30" />
                 <span class="hand" style="font-size: 26px">부적북</span>
                 <span class="hand" style="font-size: 14px; background: #fff3d6; border: 2px solid #3f372c; border-radius: 20px; padding: 2px 12px">
-                  모은 부적 {{ TALISMANS.length }}개
+                  모은 부적 {{ talismanCards.length }}개
                 </span>
               </div>
-              <div class="bkm-grid">
-                <div v-for="(t, i) in TALISMANS.slice(0, Math.ceil(TALISMANS.length / 2))" :key="'l' + i"
+              <p v-if="!talismanCards.length" style="font-size: 14px; color: var(--ink-soft); font-weight: 500; margin-top: 20px">
+                아직 받은 부적이 없어요.<br />친구의 기록에 응원을 먼저 건네볼까요?
+              </p>
+              <div v-else class="bkm-grid">
+                <div v-for="(t, i) in talismanCards.slice(0, bookHalf)" :key="t.id"
                   class="bkm-slot" :style="{ transform: `rotate(${i % 2 ? 1.6 : -1.8}deg)` }">
                   <span class="bkm-tape" :style="{ background: t.color }" />
                   <Doodles type="talisman" :size="42" />
@@ -307,7 +627,7 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
             <!-- 오른쪽 페이지 -->
             <div class="bkm-page bkm-right">
               <div class="bkm-grid" style="margin-top: 54px">
-                <div v-for="(t, i) in TALISMANS.slice(Math.ceil(TALISMANS.length / 2))" :key="'r' + i"
+                <div v-for="(t, i) in talismanCards.slice(bookHalf)" :key="t.id"
                   class="bkm-slot" :style="{ transform: `rotate(${i % 2 ? -1.6 : 1.8}deg)` }">
                   <span class="bkm-tape" :style="{ background: t.color }" />
                   <Doodles type="talisman" :size="42" />
@@ -322,6 +642,28 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
         </div>
       </div>
     </Teleport>
+
+    <!-- 친구 끊기 확인 모달 -->
+    <Teleport to="body">
+      <div v-if="deleteTarget" class="modal-bg" @click="deleteTarget = null">
+        <div style="width: 100%; max-width: 360px; animation: popIn .3s cubic-bezier(.2,.8,.3,1.2) both" @click.stop>
+          <SketchBox fill="var(--card)" :radius="24" filter="wobC" :sw="3">
+            <div style="padding: 26px 24px 24px; text-align: center">
+              <p class="hand" style="font-size: 23px; margin: 0 0 8px; color: var(--ink)">친구를 끊을까요?</p>
+              <p style="font-size: 14px; color: var(--ink-soft); margin: 0 0 20px; font-weight: 500; line-height: 1.6">
+                <b style="color: #e2553e">{{ deleteTarget.name }}</b> 님과의 연결이 사라져요.
+              </p>
+              <div style="display: flex; gap: 10px">
+                <div style="flex: 1"><SketchButton full fill="var(--card)" filter="wobA" @click="deleteTarget = null">취소</SketchButton></div>
+                <div style="flex: 1"><SketchButton full fill="#e2553e" color="#fff" stroke="#3f372c" filter="wobB" :disabled="deleting" @click="confirmDelete">{{ deleting ? '처리 중…' : '친구 끊기' }}</SketchButton></div>
+              </div>
+            </div>
+          </SketchBox>
+        </div>
+      </div>
+    </Teleport>
+
+    <ToastMsg v-if="toast" :msg="toast" />
   </div>
 </template>
 
@@ -343,6 +685,44 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
 }
 .inv-input:focus { border-color: #e8763c; }
 .inv-input::placeholder { color: #c9b8a8; font-size: 15px; }
+.lg-error { font-size: 13.5px; color: #e2553e; font-weight: 600; text-align: left; }
+
+/* 내 친구 코드 박스 */
+.mycode {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #fff7e6; border: 2px dashed #e8c98c; border-radius: 14px;
+  padding: 10px 14px; margin-bottom: 14px;
+}
+.mycode-copy {
+  flex-shrink: 0; border: 2px solid #3f372c; background: #fff; border-radius: 10px;
+  padding: 6px 14px; font-size: 15px; cursor: pointer; color: #3f372c;
+}
+.mycode-copy:disabled { opacity: .5; cursor: default; }
+.mycode-copy:hover:not(:disabled) { background: #fff3d6; }
+
+/* 친구 끊기 버튼 (카드 좌상단) */
+.fr-remove {
+  position: absolute; top: 6px; left: 8px; z-index: 5;
+  width: 22px; height: 22px; border: none; background: none; cursor: pointer;
+  font-size: 14px; color: #c9b8a8; line-height: 1; border-radius: 50%;
+  opacity: 0; transition: opacity .15s, color .15s, background .15s;
+}
+.fr-remove:hover { color: #e2553e; background: #fadfd9; }
+.friends-grid > :hover .fr-remove { opacity: 1; }
+
+/* 받은 요청 행 */
+.req-row {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--paper-2); border: 2px solid var(--line); border-radius: 14px;
+  padding: 10px 12px;
+}
+.req-btn {
+  flex-shrink: 0; border: 2px solid #3f372c; border-radius: 10px;
+  padding: 6px 12px; font-size: 15px; cursor: pointer;
+}
+.req-btn:disabled { opacity: .5; cursor: default; }
+.req-accept { background: #5aa860; color: #fff; }
+.req-reject { background: #fff; color: var(--ink-soft); }
 
 /* 부적북 버튼 */
 .bk-btn {
@@ -359,6 +739,11 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
 .bk-count {
   font-size: 13px; background: #e8763c; color: #fff; border-radius: 50%;
   width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+}
+.bk-unread {
+  position: absolute; top: -9px; left: -9px; min-width: 18px; height: 18px; padding: 0 4px;
+  box-sizing: border-box; font-size: 12px; background: #e2553e; color: #fff; border-radius: 10px;
+  border: 1.5px solid var(--card); display: inline-flex; align-items: center; justify-content: center;
 }
 
 /* 부적북 모달 — 펼쳐지는 책 */
@@ -429,7 +814,6 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
     repeating-linear-gradient(to bottom, transparent, transparent 27px, rgba(180,160,120,0.16) 27px, rgba(180,160,120,0.16) 28px),
     var(--card);
   border: 2.6px solid #3f372c;
-  /* 살짝 찢긴 듯 불규칙한 모서리 */
   border-radius: 14px 20px 16px 22px;
   box-shadow: 0 14px 30px rgba(40,34,26,.28), 0 2px 0 rgba(40,34,26,.12);
   transform: rotate(-1.2deg);
@@ -441,7 +825,6 @@ const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
   60%  { opacity: 1; }
   100% { opacity: 1; transform: rotate(-1.2deg) scale(1) perspective(600px) rotateX(0); }
 }
-/* 위쪽 마스킹 테이프 */
 .tal-tape {
   position: absolute; top: -13px; left: 50%; transform: translateX(-50%) rotate(-2deg);
   width: 92px; height: 26px; background: rgba(240,180,41,0.42);
