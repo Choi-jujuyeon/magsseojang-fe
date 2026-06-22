@@ -6,6 +6,21 @@ import SketchButton from '../components/SketchButton.vue'
 import Doodles from '../components/Doodles.vue'
 import ScatterBg from '../components/ScatterBg.vue'
 import ReportNotification from '../components/ReportNotification.vue'
+import ToastMsg from '../components/ToastMsg.vue'
+import {
+  fetchFriendCode,
+  sendFriendRequest,
+  fetchFriendRequests,
+  acceptFriendRequest,
+  rejectFriendRequest,
+  fetchFriends,
+  fetchActiveFriendCount,
+  deleteFriend,
+  sendTalisman,
+  fetchReceivedTalismans,
+  fetchUnreadTalismans,
+  markTalismanRead,
+} from '../api/community'
 import iconDucky from '../assets/MSJ-icon/ducky.png'
 import iconApple from '../assets/MSJ-icon/apple.png'
 import iconBunny from '../assets/MSJ-icon/bunny.png'

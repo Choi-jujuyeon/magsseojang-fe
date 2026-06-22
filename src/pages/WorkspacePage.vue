@@ -7,6 +7,7 @@ import ScatterBg from '../components/ScatterBg.vue'
 import Doodles from '../components/Doodles.vue'
 import ResultChat from '../components/ResultChat.vue'
 import mainPen2 from '../assets/MSJ-character/mainPen2.png'
+import mainPen from '../assets/MSJ-character/mainPen.png'
 import iconSun from '../assets/MSJ-icon/sun.png'
 import iconCloud from '../assets/MSJ-icon/cloud.png'
 import iconStar from '../assets/MSJ-icon/stars.png'
@@ -135,7 +136,7 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
                 <circle cx="60" cy="60" r="48" fill="none" stroke="#e8763c" stroke-width="4" stroke-linecap="round" stroke-dasharray="24 20" />
               </svg>
               <div class="float" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center">
-                <Doodles type="blob" :size="68" />
+                <img :src="mainPen" width="68" height="68" style="display:block;object-fit:contain" />
               </div>
             </div>
             <div class="hand" style="font-size: 25px; white-space: nowrap">생각을 펼치는 중</div>

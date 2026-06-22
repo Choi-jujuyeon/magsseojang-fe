@@ -67,13 +67,7 @@ const emit = defineEmits(['new'])
             <SketchButton big fill="#e8763c" color="#fff" stroke="#3f372c" filter="wobB" @click="emit('new')">지금 어때요? →</SketchButton>
           </div>
           <div class="dash-hero-blob" style="flex-shrink: 0; position: absolute; left: 40%; top: 0; bottom: 0; width: 300px; display: flex; align-items: center; justify-content: center;">
-            <img :src="mainPen" width="240" height="240" class="float" style="display:block;object-fit:contain;position:relative;z-index:1" />
-            <img :src="iconStar"    width="28" height="28" style="position:absolute;top:14px;left:20px;opacity:.9;transform:rotate(-10deg)" />
-            <img :src="iconHeart"   width="24" height="24" style="position:absolute;top:18px;right:14px;opacity:.85;transform:rotate(8deg)" />
-            <img :src="iconFlower"  width="28" height="28" style="position:absolute;bottom:14px;left:10px;opacity:.9;transform:rotate(-6deg)" />
-            <img :src="iconSparkle" width="22" height="22" style="position:absolute;bottom:22px;right:8px;opacity:.85;transform:rotate(12deg)" />
-            <img :src="iconCloud"   width="36" height="36" style="position:absolute;top:6px;left:100px;opacity:.8;transform:rotate(-4deg)" />
-            <img :src="iconMusic"   width="22" height="22" style="position:absolute;bottom:8px;right:50px;opacity:.8;transform:rotate(6deg)" />
+            <img :src="mainPen" width="240" height="240" class="float" style="display:block;object-fit:contain;position:relative;z-index:1;left:48px" />
           </div>
         </div>
       </SketchBox>
