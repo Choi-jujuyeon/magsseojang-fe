@@ -19,6 +19,7 @@ import CommunityPage from './pages/CommunityPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import { PAST_CARDS } from './data/demo.js'
 import { useAuthStore } from './stores/auth'
+import { logout as logoutApi } from './api/auth'
 import { sendHeartbeat } from './api/community'
 
 const auth = useAuthStore()
@@ -95,7 +96,12 @@ function signupDone(payload) {
   screen.value = 'login'
 }
 function enterGuest() { guest.value = true; userName.value = ''; screen.value = 'app'; route.value = 'dash' }
-function logout() { stopHeartbeat(); auth.clearAuth(); guest.value = false; userName.value = ''; screen.value = 'login'; route.value = 'dash' }
+async function logout() {
+  stopHeartbeat()
+  // 서버에서 refreshToken을 먼저 무효화 (네트워크 실패해도 로컬 정리는 진행).
+  try { if (auth.refreshToken) await logoutApi({ refreshToken: auth.refreshToken }) } catch { /* 서버 무효화 실패는 무시 */ }
+  auth.clearAuth(); guest.value = false; userName.value = ''; screen.value = 'login'; route.value = 'dash'
+}
 
 function handleUnauthorized() {
   // 토큰 만료(401): axios 인터셉터가 토큰을 비우고 이 이벤트를 발생 → 로그인 화면으로

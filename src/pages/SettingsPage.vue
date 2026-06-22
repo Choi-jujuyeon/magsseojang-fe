@@ -69,7 +69,8 @@ async function saveProfile() {
 const myCode = ref('')
 onMounted(async () => {
   if (props.guest) return
-  try { myCode.value = (await fetchFriendCode()).data?.code || '' }
+  // 응답: { friendCode: "MSJ-AB12CD" }
+  try { myCode.value = (await fetchFriendCode()).data?.friendCode ?? '' }
   catch { myCode.value = '' }
 })
 async function copyCode() {

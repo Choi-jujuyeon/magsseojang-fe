@@ -27,9 +27,9 @@ async function submit() {
   loading.value = true
   try {
     const { data } = await login({ email: email.value, password: pw.value })
-    auth.setAuth(data.accessToken, null)   // 토큰 먼저 저장 → 이후 요청에 Bearer 자동 첨부
+    auth.setTokens(data.accessToken, data.refreshToken)   // access + refresh 함께 저장 → 이후 요청에 Bearer 자동 첨부 + 만료 시 재발급
     const me = await fetchMe()
-    auth.setAuth(data.accessToken, me.data)
+    auth.setAuth(data.accessToken, me.data)                // 사용자 정보 채우기 (refreshToken은 유지)
     emit('submit', me.data)
   } catch (e) {
     errorMsg.value = e.response?.status === 401

@@ -65,11 +65,9 @@ const friendCards = computed(() => friends.value.map((f, i) => ({
   accent: f.accentColor || '#b8a98c',
   active: !!f.isActive,
   deco: DECOS[i % DECOS.length],
-  // pendingReport: 친구가 막 완성한 기록 → 부적을 보낼 수 있다는 신호.
-  // id/문자열이면 그 값이 recordId, boolean이면 별도 recordId 필드를 사용.
-  showReport: !!f.pendingReport,
-  recordId: (typeof f.pendingReport === 'number' || typeof f.pendingReport === 'string')
-    ? f.pendingReport : (f.recordId ?? null),
+  // pendingReport: 친구가 막 완성한 기록(부적 보낼 수 있음). { recordId } 객체이거나 없으면 null.
+  showReport: f.pendingReport?.recordId != null,
+  recordId: f.pendingReport?.recordId ?? null,
 })))
 const activeFriends = computed(() => friendCards.value.filter(f => f.active))
 const activeCountDisplay = computed(() => activeCount.value ?? activeFriends.value.length)
@@ -102,7 +100,8 @@ async function loadRequests() {
   catch { requests.value = [] }
 }
 async function loadCode() {
-  try { myCode.value = (await fetchFriendCode()).data?.code || '' }
+  // 응답: { friendCode: "MSJ-AB12CD" } — 가입 시 자동 발급되어 항상 존재.
+  try { myCode.value = (await fetchFriendCode()).data?.friendCode ?? '' }
   catch { myCode.value = '' }
 }
 async function loadUnread() {
