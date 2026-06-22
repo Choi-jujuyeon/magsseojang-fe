@@ -36,15 +36,36 @@ const SCATTER = [
   { src: watermelon,  size: 90,  x: '88%', y: '78%', rot: -8,  op: 0.8 },
 ]
 
+const props = defineProps({ initialEmail: { type: String, default: '' } })
 const emit = defineEmits(['login', 'guest', 'submit', 'signup'])
 
-const email = ref('')
+const auth = useAuthStore()
+
+const email = ref(props.initialEmail)
 const pw = ref('')
 const showPw = ref(false)
-const valid = computed(() => /.+@.+\..+/.test(email.value) && pw.value.length >= 8 && /[A-Z]/.test(pw.value) && /[^A-Za-z0-9]/.test(pw.value))
-function submit() {
-  if (!valid.value) return
-  emit('submit', { email: email.value })
+const loading = ref(false)
+const errorMsg = ref('')
+// 로그인은 형식만 확인(자격 검증은 서버 몫). 비밀번호 구성 규칙은 회원가입에서만 강제한다.
+const valid = computed(() => /.+@.+\..+/.test(email.value) && pw.value.length >= 8)
+
+async function submit() {
+  if (!valid.value || loading.value) return
+  errorMsg.value = ''
+  loading.value = true
+  try {
+    const { data } = await login({ email: email.value, password: pw.value })
+    auth.setTokens(data.accessToken, data.refreshToken)   // access + refresh 함께 저장 → 이후 요청에 Bearer 자동 첨부 + 만료 시 재발급
+    const me = await fetchMe()
+    auth.setAuth(data.accessToken, me.data)                // 사용자 정보 채우기 (refreshToken은 유지)
+    emit('submit', me.data)
+  } catch (e) {
+    errorMsg.value = e.response?.status === 401
+      ? '이메일 또는 비밀번호가 일치하지 않아요.'
+      : '로그인 중 문제가 발생했어요. 잠시 후 다시 시도해 주세요.'
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 
@@ -78,6 +99,8 @@ function submit() {
               엉킨 생각을 그냥 던지면<br />AI가 흐름을 따라가며 같이 풀어줘요.
             </p>
 
+            <p v-if="props.initialEmail" class="lg-notice hand">가입 완료! 이제 로그인해 주세요 🎉</p>
+
             <!-- 이메일 / 비밀번호 입력 폼 -->
             <div style="display: flex; flex-direction: column; gap: 11px; text-align: left">
               <label class="lg-field">
@@ -92,15 +115,17 @@ function submit() {
                 </span>
               </label>
 
+              <p v-if="errorMsg" class="lg-error">{{ errorMsg }}</p>
+
               <div style="margin-top: 6px">
                 <SketchButton
                   full big filter="wobB" style="font-size: 20px"
-                  :fill="valid ? '#e8763c' : '#e8d8b8'"
-                  :color="valid ? '#fff' : '#a59a84'"
-                  :disabled="!valid"
+                  :fill="valid && !loading ? '#e8763c' : '#e8d8b8'"
+                  :color="valid && !loading ? '#fff' : '#a59a84'"
+                  :disabled="!valid || loading"
                   @click="submit"
                 >
-                  로그인 →
+                  {{ loading ? '로그인 중…' : '로그인 →' }}
                 </SketchButton>
               </div>
 
@@ -162,6 +187,12 @@ function submit() {
   position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
   border: none; background: none; cursor: pointer;
   font-size: 14px; color: var(--ink-soft);
+}
+.lg-notice {
+  font-size: 16px; color: #5aa860; margin: -8px 0 18px; text-align: center;
+}
+.lg-error {
+  font-size: 13.5px; color: #e2553e; font-weight: 600; margin: 4px 2px 0; text-align: left;
 }
 
 .login-panel {

@@ -19,11 +19,17 @@ import RecordsPage from './pages/RecordsPage.vue'
 import CommunityPage from './pages/CommunityPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import { PAST_CARDS } from './data/demo.js'
+import { useAuthStore } from './stores/auth'
+import { logout as logoutApi } from './api/auth'
+import { sendHeartbeat } from './api/community'
+
+const auth = useAuthStore()
 
 const screen = ref('splash')   // splash | login | signup | oauth | onboard | app
 const route = ref('dash')      // dash | workspace | records | community | settings
 const guest = ref(false)
 const userName = ref('')        // 로그인한 사용자 닉네임
+const signupEmail = ref('')     // 가입 완료 후 로그인 페이지에 프리필할 이메일
 const cards = ref([...PAST_CARDS])
 const toast = ref(null)
 const openCard = ref(null)
@@ -48,11 +54,35 @@ function collectTalisman() {
   incomingTalisman.value = null
 }
 
+// 활동상태(presence) heartbeat — 로그인 상태에서 30초마다 호출해 친구들의 isActive 판단 근거가 된다.
+let heartbeatTimer = null
+function startHeartbeat() {
+  if (guest.value || !auth.isAuthenticated) return
+  stopHeartbeat()
+  sendHeartbeat().catch(() => {})            // 진입 즉시 1회 (실패는 조용히 무시 — 401이면 인터셉터가 처리)
+  heartbeatTimer = setInterval(() => { sendHeartbeat().catch(() => {}) }, 30000)
+}
+function stopHeartbeat() {
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
+}
+
 let splashTimer
 onMounted(() => {
+  window.addEventListener('msj:unauthorized', handleUnauthorized)
+  // 새로고침/재진입 시 저장된 토큰이 있으면 스플래시/로그인을 건너뛰고 바로 앱으로 복귀.
+  if (auth.isAuthenticated) {
+    userName.value = auth.user?.nickname || ''
+    screen.value = 'app'; route.value = 'dash'
+    startHeartbeat()
+    return
+  }
   splashTimer = setTimeout(() => { if (screen.value === 'splash') screen.value = 'login' }, 2100)
 })
-onUnmounted(() => clearTimeout(splashTimer))
+onUnmounted(() => {
+  clearTimeout(splashTimer)
+  stopHeartbeat()
+  window.removeEventListener('msj:unauthorized', handleUnauthorized)
+})
 
 function showToast(m) {
   toast.value = m
@@ -60,17 +90,34 @@ function showToast(m) {
 }
 
 function login() { guest.value = false; screen.value = 'oauth' }
-function emailLogin(payload) {
+function emailLogin(user) {
+  // LoginPage가 /user/me 응답(user 객체)을 넘겨줌
   guest.value = false
-  userName.value = (payload?.email || '').split('@')[0] || ''
+  userName.value = user?.nickname || ''
   screen.value = 'app'; route.value = 'dash'
+  startHeartbeat()
 }
 function signupDone(payload) {
-  userName.value = payload?.nick || ''
-  screen.value = 'onboard'
+  // 가입 직후 토큰 발급 없음 → 로그인 페이지로 (이메일 프리필)
+  signupEmail.value = payload?.email || ''
+  screen.value = 'login'
 }
 function enterGuest() { guest.value = true; userName.value = ''; screen.value = 'app'; route.value = 'dash' }
-function logout() { guest.value = false; screen.value = 'login'; route.value = 'dash' }
+async function logout() {
+  stopHeartbeat()
+  // 서버에서 refreshToken을 먼저 무효화 (네트워크 실패해도 로컬 정리는 진행).
+  try { if (auth.refreshToken) await logoutApi({ refreshToken: auth.refreshToken }) } catch { /* 서버 무효화 실패는 무시 */ }
+  auth.clearAuth(); guest.value = false; userName.value = ''; screen.value = 'login'; route.value = 'dash'
+}
+
+function handleUnauthorized() {
+  // 토큰 만료(401): axios 인터셉터가 토큰을 비우고 이 이벤트를 발생 → 로그인 화면으로
+  stopHeartbeat()
+  guest.value = false
+  userName.value = ''
+  screen.value = 'login'
+  route.value = 'dash'
+}
 
 function setRoute(r) {
   if (r !== 'workspace') prefillText.value = ''
@@ -89,7 +136,7 @@ function quickThrow(text) {
   <!-- 진입 화면 (앱 진입 전) -->
   <div v-if="screen !== 'app'" class="entry" style="display: flex; flex-direction: column; height: 100%; position: relative; z-index: 1">
     <SplashPage v-if="screen === 'splash'" />
-    <LoginPage v-else-if="screen === 'login'" @login="login" @submit="emailLogin" @signup="screen = 'signup'" @guest="enterGuest" />
+    <LoginPage v-else-if="screen === 'login'" :initial-email="signupEmail" @login="login" @submit="emailLogin" @signup="signupEmail = ''; screen = 'signup'" @guest="enterGuest" />
     <SignupPage v-else-if="screen === 'signup'" @done="signupDone" @login="screen = 'login'" />
     <OAuthPage v-else-if="screen === 'oauth'" @done="screen = 'onboard'" />
     <OnboardPage v-else-if="screen === 'onboard'" @done="screen = 'app'; route = 'dash'" />
@@ -112,7 +159,7 @@ function quickThrow(text) {
       <DashboardPage v-if="route === 'dash'" :guest="guest" @new="route = 'workspace'" />
       <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" @end="detailOpen = true" />
       <RecordsPage v-else-if="route === 'records'" :cards="cards" @open-card="openCard = $event" />
-      <CommunityPage v-else-if="route === 'community'" />
+      <CommunityPage v-else-if="route === 'community'" :guest="guest" />
       <SettingsPage v-else-if="route === 'settings'" :guest="guest" @logout="logout" />
     </AppShell>
 
