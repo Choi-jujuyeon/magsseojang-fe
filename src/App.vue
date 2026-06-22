@@ -7,6 +7,7 @@ import ToastMsg from './components/ToastMsg.vue'
 import CardModal from './components/CardModal.vue'
 import CardDetailView from './components/CardDetailView.vue'
 import TalismanReveal from './components/TalismanReveal.vue'
+import FriendAcceptReveal from './components/FriendAcceptReveal.vue'
 import SplashPage from './pages/SplashPage.vue'
 import LoginPage from './pages/LoginPage.vue'
 import SignupPage from './pages/SignupPage.vue'
@@ -37,6 +38,12 @@ const prefillText = ref('')    // 사이드바 빠른 던지기 → 워크스페
 
 // 받은 부적 (데모: 채린이 보낸 부적이 도착해 있음)
 const incomingTalisman = ref({ from: '채린', note: '오늘도 잘 버텼어!', color: '#ffd6e4', accent: '#e2553e' })
+const friendRequest = ref({ from: '지수' })
+const friendAccepted = ref(null)
+function acceptFriend(req) {
+  friendAccepted.value = req
+  friendRequest.value = null
+}
 const revealing = ref(false)
 function checkTalisman() {
   route.value = 'community'
@@ -141,10 +148,13 @@ function quickThrow(text) {
       :route="route" :guest="guest"
       :user-name="userName"
       :incoming-talisman="incomingTalisman"
+      :friend-request="friendRequest"
       @set-route="setRoute"
       @logout="guest ? (screen = 'login') : (route = 'settings')"
       @quick-throw="quickThrow"
       @check-talisman="checkTalisman"
+      @accept-friend="acceptFriend"
+      @reject-friend="friendRequest = null"
     >
       <DashboardPage v-if="route === 'dash'" :guest="guest" @new="route = 'workspace'" />
       <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" @end="detailOpen = true" />
@@ -156,6 +166,7 @@ function quickThrow(text) {
     <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openCard = null; detailOpen = true" @bookmark="c => { const idx = cards.findIndex(x => x.id === c.id); if (idx > -1) cards[idx] = { ...cards[idx], bookmarked: c.bookmarked } }" />
     <CardDetailView v-if="detailOpen" @close="detailOpen = false; route = 'records'" @bookmark="cards.unshift({ id: Date.now(), date: '2026년 5월 20일', title: '오늘은 사실보다 해석이 지배했어요', remember: '해석 42% · 핵심 트리거: 친구가 답장 안 했다', mood: 'interpretation', bookmarked: true })" />
     <TalismanReveal v-if="revealing && incomingTalisman" :talisman="incomingTalisman" @close="collectTalisman" />
+    <FriendAcceptReveal v-if="friendAccepted" :friend="friendAccepted" @close="friendAccepted = null" />
     <ToastMsg v-if="toast" :msg="toast" />
   </template>
 </template>

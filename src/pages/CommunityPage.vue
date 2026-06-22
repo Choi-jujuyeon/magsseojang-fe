@@ -4,22 +4,41 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import Doodles from '../components/Doodles.vue'
+import ScatterBg from '../components/ScatterBg.vue'
 import ReportNotification from '../components/ReportNotification.vue'
-import ToastMsg from '../components/ToastMsg.vue'
-import {
-  fetchFriendCode,
-  sendFriendRequest,
-  fetchFriendRequests,
-  acceptFriendRequest,
-  rejectFriendRequest,
-  fetchFriends,
-  fetchActiveFriendCount,
-  deleteFriend,
-  sendTalisman,
-  fetchReceivedTalismans,
-  fetchUnreadTalismans,
-  markTalismanRead,
-} from '../api/community'
+import iconDucky from '../assets/MSJ-icon/ducky.png'
+import iconApple from '../assets/MSJ-icon/apple.png'
+import iconBunny from '../assets/MSJ-icon/bunny.png'
+import iconPallet from '../assets/MSJ-icon/pallet.png'
+import iconTree from '../assets/MSJ-icon/tree.png'
+import iconStar from '../assets/MSJ-icon/stars.png'
+import iconHeart from '../assets/MSJ-icon/heart.png'
+import iconCrown from '../assets/MSJ-icon/crown.png'
+import iconSparkle from '../assets/MSJ-icon/sparkle.png'
+import iconMusic from '../assets/MSJ-icon/music.png'
+import iconCat from '../assets/MSJ-icon/cat.png'
+import iconFlower from '../assets/MSJ-icon/flower.png'
+import iconCloud from '../assets/MSJ-icon/cloud.png'
+
+const SCATTER = [
+  { src: iconBunny,    size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
+  { src: iconApple,    size: 84,  x: '42%', y: '2%',  rot: 5,   op: 0.8  },
+  { src: iconCloud,    size: 164, x: '60%', y: '2%',  rot: 0,   op: 0.85 },
+  { src: iconDucky,    size: 94,  x: '80%', y: '8%',  rot: 12,  op: 0.85 },
+  { src: iconTree,     size: 78,  x: '10%', y: '18%', rot: -10, op: 0.8  },
+  { src: iconStar,     size: 92,  x: '72%', y: '16%', rot: -6,  op: 0.8  },
+  { src: iconPallet,   size: 70,  x: '30%', y: '22%', rot: 0,   op: 0.75 },
+  { src: iconCat,      size: 90,  x: '86%', y: '38%', rot: 6,   op: 0.8  },
+  { src: iconSparkle,  size: 84,  x: '4%',  y: '42%', rot: 5,   op: 0.75 },
+  { src: iconHeart,    size: 80,  x: '55%', y: '44%', rot: -14, op: 0.8  },
+  { src: iconMusic,    size: 106, x: '74%', y: '58%', rot: 8,   op: 0.8  },
+  { src: iconFlower,   size: 134, x: '12%', y: '62%', rot: -4,  op: 0.8  },
+  { src: iconCrown,    size: 90,  x: '88%', y: '68%', rot: -8,  op: 0.8  },
+  { src: iconBunny,    size: 80,  x: '45%', y: '76%', rot: 10,  op: 0.75 },
+  { src: iconDucky,    size: 72,  x: '6%',  y: '82%', rot: -8,  op: 0.75 },
+  { src: iconApple,    size: 66,  x: '78%', y: '84%', rot: 12,  op: 0.75 },
+  { src: iconTree,     size: 110, x: '28%', y: '90%', rot: 0,   op: 0.7  },
+]
 
 const props = defineProps({ guest: { type: Boolean, default: false } })
 
@@ -288,14 +307,8 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
 </script>
 
 <template>
-  <div class="screen-anim" style="position: relative">
-    <!-- 배경 낙서 -->
-    <div style="position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0">
-      <div class="float" style="position: absolute; top: 10px; right: 60px; opacity: 0.18; transform: rotate(12deg)"><Doodles type="sun" :size="80" /></div>
-      <div class="float" style="position: absolute; top: 80px; right: 20px; opacity: 0.15; transform: rotate(-6deg); animation-delay: 0.6s"><Doodles type="sparkle" :size="44" color="#d96cb0" /></div>
-      <div class="float" style="position: absolute; top: 200px; right: 40px; opacity: 0.13; animation-delay: 1.1s"><Doodles type="spiral" :size="56" /></div>
-      <div class="float" style="position: absolute; bottom: 80px; left: 20px; opacity: 0.15; transform: rotate(-8deg); animation-delay: 0.3s"><Doodles type="heart" :size="50" /></div>
-    </div>
+  <div class="screen-anim" style="position: relative; min-height: calc(100vh - 130px)">
+    <ScatterBg :items="SCATTER" full-width />
 
     <div style="position: relative; z-index: 1">
       <!-- 헤더 -->

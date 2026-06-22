@@ -28,7 +28,7 @@ const hint = () => NODE_HINTS[props.node.type]
           <div v-if="node.q" class="hand" style="font-size: 19px; color: var(--ink-soft); margin-bottom: 4px">{{ node.q }}</div>
           <p style="font-size: 18px; line-height: 1.5; font-weight: 600; margin: 0 0 16px">{{ node.text }}</p>
           <div style="border-top: 2px dashed var(--line); padding-top: 14px">
-            <p style="font-size: 14.5px; line-height: 1.65; margin: 0; color: var(--ink-soft); font-weight: 500">💬 {{ hint() }}</p>
+            <p style="font-size: 14.5px; line-height: 1.65; margin: 0; color: var(--ink-soft); font-weight: 500">{{ hint() }}</p>
           </div>
           <div style="margin-top: 18px">
             <SketchButton full :fill="m().soft" filter="wobB" @click="emit('close')">닫기</SketchButton>

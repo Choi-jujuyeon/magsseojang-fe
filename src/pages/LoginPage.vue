@@ -5,8 +5,36 @@ import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import ScatterBg from '../components/ScatterBg.vue'
 import Doodles from '../components/Doodles.vue'
-import { useAuthStore } from '../stores/auth'
-import { login, fetchMe } from '../api/auth'
+import mainPen from '../assets/MSJ-character/mainPen.png'
+import sun from '../assets/MSJ-icon/sun.png'
+import cloud from '../assets/MSJ-icon/cloud.png'
+import stars from '../assets/MSJ-icon/stars.png'
+import heart from '../assets/MSJ-icon/heart.png'
+import flower from '../assets/MSJ-icon/flower.png'
+import sparkle from '../assets/MSJ-icon/sparkle.png'
+import butterfly from '../assets/MSJ-icon/butterfly.png'
+import rainbow from '../assets/MSJ-icon/rainbow.png'
+import candy from '../assets/MSJ-icon/candy.png'
+import music from '../assets/MSJ-icon/music.png'
+import cat from '../assets/MSJ-icon/cat.png'
+import crown from '../assets/MSJ-icon/crown.png'
+import watermelon from '../assets/MSJ-icon/watermelon.png'
+
+const SCATTER = [
+  { src: sun,         size: 124, x: '5%',  y: '7%',  rot: -8,  op: 0.9 },
+  { src: cloud,       size: 164, x: '60%', y: '5%',  rot: 0,   op: 0.85 },
+  { src: stars,       size: 94,  x: '80%', y: '18%', rot: 12,  op: 0.85 },
+  { src: heart,       size: 78,  x: '13%', y: '28%', rot: -10, op: 0.8 },
+  { src: crown,       size: 84,  x: '42%', y: '6%',  rot: 5,   op: 0.8 },
+  { src: flower,      size: 90,  x: '86%', y: '42%', rot: 6,   op: 0.8 },
+  { src: sparkle,     size: 70,  x: '4%',  y: '50%', rot: 0,   op: 0.75 },
+  { src: cat,         size: 92,  x: '72%', y: '30%', rot: -6,  op: 0.8 },
+  { src: butterfly,   size: 106, x: '74%', y: '66%', rot: 8,   op: 0.8 },
+  { src: rainbow,     size: 134, x: '52%', y: '79%', rot: -4,  op: 0.8 },
+  { src: candy,       size: 80,  x: '26%', y: '80%', rot: -14, op: 0.8 },
+  { src: music,       size: 84,  x: '9%',  y: '68%', rot: 5,   op: 0.75 },
+  { src: watermelon,  size: 90,  x: '88%', y: '78%', rot: -8,  op: 0.8 },
+]
 
 const props = defineProps({ initialEmail: { type: String, default: '' } })
 const emit = defineEmits(['login', 'guest', 'submit', 'signup'])
@@ -39,16 +67,6 @@ async function submit() {
     loading.value = false
   }
 }
-
-const SCATTER = [
-  { type: 'sun', size: 92, x: '8%', y: '11%', rot: -8, op: 0.95 },
-  { type: 'cloud', size: 118, x: '52%', y: '7%', rot: 0, op: 0.9 },
-  { type: 'star', size: 66, color: '#d96cb0', x: '60%', y: '60%', rot: 12, op: 0.9 },
-  { type: 'heart', size: 50, x: '15%', y: '31%', rot: -10, op: 0.85 },
-  { type: 'sprout', size: 80, x: '10%', y: '72%', rot: 0, op: 0.9 },
-  { type: 'squiggle', size: 130, x: '40%', y: '82%', rot: -6, op: 0.8 },
-  { type: 'sparkle', size: 44, color: '#e8763c', x: '6%', y: '52%', rot: 0, op: 0.8 },
-]
 </script>
 
 <template>
@@ -56,9 +74,9 @@ const SCATTER = [
     <!-- 왼쪽: 스플래시 카피 (팝인 루프) -->
     <div class="login-splash">
       <ScatterBg :items="SCATTER" />
-      <div style="position: relative; z-index: 2; text-align: center">
-        <div style="animation: mssjPopCycle 4s cubic-bezier(.2,.8,.3,1.2) infinite">
-          <Doodles type="logo" :size="150" />
+      <div style="position: relative; z-index: 2; text-align: center; display: flex; flex-direction: column; align-items: center">
+        <div class="float" style="animation: mssjPopCycle 4s cubic-bezier(.2,.8,.3,1.2) infinite">
+          <img :src="mainPen" width="150" height="150" style="display: block; object-fit: contain" />
         </div>
         <div class="hand" style="font-size: 84px; margin-top: 8px; letter-spacing: 3px; animation: mssjPopCycle 4s cubic-bezier(.2,.8,.3,1.2) infinite">막써장</div>
         <div style="position: relative; display: inline-block; margin-top: 4px; animation: mssjSlideCycle 4s ease-out infinite">
@@ -75,7 +93,7 @@ const SCATTER = [
       <div style="position: relative; z-index: 2; width: 100%; max-width: 384px">
         <SketchBox fill="var(--card)" :radius="28" filter="wobC" :sw="2.8" style="box-shadow: 0 26px 60px -38px rgba(63,55,44,.5)">
           <div style="padding: 38px 34px 34px; text-align: center">
-            <div class="float" style="display: inline-block"><Doodles type="logo" :size="104" /></div>
+            <div class="float" style="display: inline-block"><img :src="mainPen" width="104" height="104" style="display: block; object-fit: contain" /></div>
             <div class="hand" style="font-size: 52px; margin-top: 6px">막써장</div>
             <p style="font-size: 16.5px; color: var(--ink-soft); line-height: 1.65; margin: 12px 0 28px; font-weight: 500">
               엉킨 생각을 그냥 던지면<br />AI가 흐름을 따라가며 같이 풀어줘요.

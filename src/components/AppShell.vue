@@ -4,14 +4,16 @@ import { ref, computed } from 'vue'
 import SketchBox from './SketchBox.vue'
 import SketchButton from './SketchButton.vue'
 import Doodles from './Doodles.vue'
+import mainPen from '../assets/MSJ-character/mainPen.png'
 
 const props = defineProps({
   route: String,
   guest: Boolean,
   userName: { type: String, default: '' },
   incomingTalisman: { type: Object, default: null },
+  friendRequest: { type: Object, default: null },
 })
-const emit = defineEmits(['setRoute', 'logout', 'quickThrow', 'checkTalisman'])
+const emit = defineEmits(['setRoute', 'logout', 'quickThrow', 'checkTalisman', 'acceptFriend', 'rejectFriend'])
 
 const NAV = [
   { key: 'dash', label: '대시보드', ico: 'home' },
@@ -34,7 +36,7 @@ function sideSubmit() {
   <div class="shell">
     <div class="topbar">
       <div class="brand" @click="emit('setRoute', 'dash')">
-        <Doodles type="logo" :size="40" />
+        <img :src="mainPen" width="40" height="40" style="display:block;object-fit:contain" />
         <span class="bt">막써장</span>
       </div>
       <div class="tb-spacer" />
@@ -113,27 +115,23 @@ function sideSubmit() {
           </SketchBox>
         </div>
 
-        <!-- 빠른 던지기 -->
-        <div style="padding: 0 6px">
-          <SketchBox fill="#fff3d6" :radius="16" filter="wobC" :sw="2.2">
-            <div style="padding: 12px 12px 14px">
-              <div class="hand" style="font-size: 17px; line-height: 1.25; margin-bottom: 8px">머릿속이<br />시끄러운가요?</div>
-              <textarea
-                v-model="sideText"
-                placeholder="지금 드는 생각을 던져보세요…"
-                style="width: 100%; min-height: 72px; border: none; outline: none; resize: none; background: transparent; font-size: 13.5px; line-height: 1.6; color: #3f372c; font-family: var(--body); font-weight: 500"
-                @keydown.enter.exact.prevent="sideSubmit"
-              />
-              <div style="margin-top: 8px">
-                <SketchButton
-                  full
-                  :fill="sideValid ? '#e8763c' : '#e8d8b8'"
-                  :color="sideValid ? '#fff' : '#a59a84'"
-                  filter="wobB" :disabled="!sideValid"
-                  @click="sideSubmit"
-                >
-                  흘려보내기 →
-                </SketchButton>
+        <!-- 친구 요청 알림 -->
+        <div v-if="friendRequest" style="padding: 0 6px; margin-bottom: 12px">
+          <SketchBox fill="#fff3d6" :radius="16" filter="wobB" :sw="2.4">
+            <div class="sb-charm">
+              <div class="sb-charm-ico">
+                <span class="sb-charm-glow" />
+                <Doodles type="heart" :size="34" color="#e8763c" />
+              </div>
+              <div style="flex: 1; text-align: left">
+                <div class="hand" style="font-size: 16px; line-height: 1.2">친구 요청이 왔어요!</div>
+                <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-top: 1px">
+                  {{ friendRequest.from }}님이 보냈어요
+                </div>
+              </div>
+              <div style="display: flex; gap: 6px; width: 100%; margin-top: 2px">
+                <button class="sb-friend-btn sb-friend-accept hand" @click="emit('acceptFriend', friendRequest)">수락</button>
+                <button class="sb-friend-btn sb-friend-reject hand" @click="emit('rejectFriend', friendRequest)">거절</button>
               </div>
             </div>
           </SketchBox>
@@ -183,4 +181,12 @@ function sideSubmit() {
   width: 100%; text-align: center; font-size: 14px; color: #fff;
   background: #e8763c; border-radius: 12px; padding: 6px 0; margin-top: 2px;
 }
+.sb-friend-btn {
+  flex: 1; border: 2px solid #3f372c; border-radius: 12px;
+  padding: 6px 0; font-size: 15px; cursor: pointer; font-weight: 700;
+  transition: transform .1s;
+}
+.sb-friend-btn:active { transform: scale(.96) }
+.sb-friend-accept { background: #5aa860; color: #fff; border-color: #5aa860 }
+.sb-friend-reject { background: transparent; color: var(--ink-soft); border-color: var(--line) }
 </style>

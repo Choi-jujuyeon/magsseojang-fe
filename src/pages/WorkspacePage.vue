@@ -6,6 +6,20 @@ import SketchButton from '../components/SketchButton.vue'
 import ScatterBg from '../components/ScatterBg.vue'
 import Doodles from '../components/Doodles.vue'
 import ResultChat from '../components/ResultChat.vue'
+import mainPen2 from '../assets/MSJ-character/mainPen2.png'
+import iconSun from '../assets/MSJ-icon/sun.png'
+import iconCloud from '../assets/MSJ-icon/cloud.png'
+import iconStar from '../assets/MSJ-icon/stars.png'
+import iconHeart from '../assets/MSJ-icon/heart.png'
+import iconCrown from '../assets/MSJ-icon/crown.png'
+import iconFlower from '../assets/MSJ-icon/flower.png'
+import iconSparkle from '../assets/MSJ-icon/sparkle.png'
+import iconCat from '../assets/MSJ-icon/cat.png'
+import iconButterfly from '../assets/MSJ-icon/butterfly.png'
+import iconRainbow from '../assets/MSJ-icon/rainbow.png'
+import iconCandy from '../assets/MSJ-icon/candy.png'
+import iconMusic from '../assets/MSJ-icon/music.png'
+import iconWatermelon from '../assets/MSJ-icon/watermelon.png'
 import QuestionsModal from '../components/QuestionsModal.vue'
 import { DUMP_TEXT, SEGMENTS, NODE_TYPES, NODE_HINTS, LOADING_MSGS } from '../data/demo.js'
 
@@ -47,14 +61,28 @@ const counts = computed(() => {
 })
 
 const SCATTER = [
-  { type: 'sun', size: 72, x: '4%', y: '8%', rot: -8, op: 0.55 },
-  { type: 'cloud', size: 90, x: '64%', y: '4%', rot: 0, op: 0.45 },
-  { type: 'star', size: 48, color: '#d96cb0', x: '82%', y: '18%', rot: 12, op: 0.5 },
-  { type: 'heart', size: 38, x: '88%', y: '52%', rot: -10, op: 0.45 },
-  { type: 'sprout', size: 60, x: '6%', y: '70%', rot: 0, op: 0.5 },
-  { type: 'spiral', size: 54, x: '76%', y: '74%', rot: 8, op: 0.45 },
-  { type: 'squiggle', size: 100, x: '56%', y: '86%', rot: -6, op: 0.4 },
-  { type: 'sparkle', size: 36, color: '#e8763c', x: '8%', y: '44%', rot: 0, op: 0.5 },
+  // 상단
+  { src: iconSun,        size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
+  { src: iconCrown,      size: 84,  x: '42%', y: '2%',  rot: 5,   op: 0.8  },
+  { src: iconCloud,      size: 164, x: '60%', y: '2%',  rot: 0,   op: 0.85 },
+  { src: iconStar,       size: 94,  x: '80%', y: '8%',  rot: 12,  op: 0.85 },
+  // 중상단
+  { src: iconHeart,      size: 78,  x: '10%', y: '18%', rot: -10, op: 0.8  },
+  { src: iconCat,        size: 92,  x: '72%', y: '16%', rot: -6,  op: 0.8  },
+  { src: iconSparkle,    size: 70,  x: '30%', y: '22%', rot: 0,   op: 0.75 },
+  // 중단
+  { src: iconFlower,     size: 90,  x: '86%', y: '38%', rot: 6,   op: 0.8  },
+  { src: iconMusic,      size: 84,  x: '4%',  y: '42%', rot: 5,   op: 0.75 },
+  { src: iconCandy,      size: 80,  x: '55%', y: '44%', rot: -14, op: 0.8  },
+  // 중하단
+  { src: iconButterfly,  size: 106, x: '74%', y: '58%', rot: 8,   op: 0.8  },
+  { src: iconRainbow,    size: 134, x: '12%', y: '62%', rot: -4,  op: 0.8  },
+  { src: iconWatermelon, size: 90,  x: '88%', y: '68%', rot: -8,  op: 0.8  },
+  // 하단
+  { src: iconSun,        size: 80,  x: '45%', y: '76%', rot: 10,  op: 0.75 },
+  { src: iconStar,       size: 72,  x: '6%',  y: '82%', rot: -8,  op: 0.75 },
+  { src: iconHeart,      size: 66,  x: '78%', y: '84%', rot: 12,  op: 0.75 },
+  { src: iconCloud,      size: 110, x: '28%', y: '90%', rot: 0,   op: 0.7  },
 ]
 
 let loadIv, loadT
@@ -74,7 +102,7 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
 
 <template>
   <div class="screen-anim" style="position: relative; display: flex; flex-direction: column; min-height: calc(100vh - 130px)">
-    <ScatterBg :items="SCATTER" />
+    <ScatterBg :items="SCATTER" full-width />
 
     <div style="position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; max-width: 720px; width: 100%; margin: 0 auto">
       <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px; padding-top: 4px">
@@ -89,11 +117,11 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
 
       <!-- 결과 영역 -->
       <div style="flex: 1 1 auto; min-height: calc(40vh - 80px); display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
-        <!-- 대기 (점선 박스) -->
+        <!-- 대기 (실선 박스) -->
         <div v-if="phase === 'input' || phase === 'questions'" style="position: relative; border-radius: 22px; min-height: 260px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px">
-          <div style="position: absolute; inset: 0; border: 2.5px dashed var(--line); border-radius: 22px; background: #fffaf055; filter: url(#wobC)" />
-          <div style="position: relative; z-index: 1">
-            <div class="float"><Doodles type="blob" :size="92" /></div>
+          <div style="position: absolute; inset: 0; border: 2.5px solid var(--line); border-radius: 22px; background: #fffaf055; filter: url(#wobC)" />
+          <div style="position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center">
+            <div class="float"><img :src="mainPen2" width="110" height="110" style="display:block;object-fit:contain" /></div>
             <p class="hand" style="font-size: 24px; margin: 16px 0 6px; color: var(--ink-soft)">여기에 사고 흐름이 펼쳐져요</p>
             <p style="font-size: 14px; color: #a59a84; font-weight: 500; margin: 0">아래에 생각을 던지고 버튼을 눌러보세요.</p>
           </div>
@@ -209,7 +237,7 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
                         </div>
                         <p style="font-size: 17px; line-height: 1.5; font-weight: 600; margin: 0 0 14px">{{ popNode.text }}</p>
                         <div style="border-top: 2px dashed var(--line); padding-top: 12px">
-                          <p style="font-size: 13.5px; line-height: 1.65; margin: 0; color: var(--ink-soft); font-weight: 500">💬 {{ NODE_HINTS[popNode.type] }}</p>
+                          <p style="font-size: 13.5px; line-height: 1.65; margin: 0; color: var(--ink-soft); font-weight: 500">{{ NODE_HINTS[popNode.type] }}</p>
                         </div>
                         <div style="margin-top: 16px">
                           <button class="tap" :style="{ width: '100%', padding: '10px', borderRadius: '12px', border: 'none', background: NODE_TYPES[popNode.type].soft, fontWeight: 700, fontSize: '15px', cursor: 'pointer', color: 'var(--ink)' }" @click="popNode = null">닫기</button>

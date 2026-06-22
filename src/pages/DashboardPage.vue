@@ -3,42 +3,84 @@
 import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import Doodles from '../components/Doodles.vue'
+import ScatterBg from '../components/ScatterBg.vue'
+import mainPen from '../assets/MSJ-character/mainPen.png'
+import iconStar from '../assets/MSJ-icon/stars.png'
+import iconHeart from '../assets/MSJ-icon/heart.png'
+import iconFlower from '../assets/MSJ-icon/flower.png'
+import iconSparkle from '../assets/MSJ-icon/sparkle.png'
+import iconCloud from '../assets/MSJ-icon/cloud.png'
+import iconMusic from '../assets/MSJ-icon/music.png'
+import iconBunny from '../assets/MSJ-icon/bunny.png'
+import iconApple from '../assets/MSJ-icon/apple.png'
+import iconCat from '../assets/MSJ-icon/cat.png'
+import iconDucky from '../assets/MSJ-icon/ducky.png'
+import iconPallet from '../assets/MSJ-icon/pallet.png'
+import iconTree from '../assets/MSJ-icon/tree.png'
 import PatLoop from '../components/PatLoop.vue'
 import PatEmotion from '../components/PatEmotion.vue'
 import PatType from '../components/PatType.vue'
+
+const SCATTER = [
+  { src: iconDucky,    size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
+  { src: iconCloud,    size: 84,  x: '42%', y: '2%',  rot: 5,   op: 0.8  },
+  { src: iconBunny,    size: 164, x: '60%', y: '2%',  rot: 0,   op: 0.85 },
+  { src: iconPallet,   size: 94,  x: '80%', y: '8%',  rot: 12,  op: 0.85 },
+  { src: iconApple,    size: 78,  x: '10%', y: '18%', rot: -10, op: 0.8  },
+  { src: iconCat,      size: 92,  x: '72%', y: '16%', rot: -6,  op: 0.8  },
+  { src: iconTree,     size: 70,  x: '30%', y: '22%', rot: 0,   op: 0.75 },
+  { src: iconStar,     size: 90,  x: '86%', y: '38%', rot: 6,   op: 0.8  },
+  { src: iconMusic,    size: 84,  x: '4%',  y: '42%', rot: 5,   op: 0.75 },
+  { src: iconSparkle,  size: 80,  x: '55%', y: '44%', rot: -14, op: 0.8  },
+  { src: iconBunny,    size: 106, x: '74%', y: '58%', rot: 8,   op: 0.8  },
+  { src: iconHeart,    size: 134, x: '12%', y: '62%', rot: -4,  op: 0.8  },
+  { src: iconFlower,   size: 90,  x: '88%', y: '68%', rot: -8,  op: 0.8  },
+  { src: iconDucky,    size: 80,  x: '45%', y: '76%', rot: 10,  op: 0.75 },
+  { src: iconPallet,   size: 72,  x: '6%',  y: '82%', rot: -8,  op: 0.75 },
+  { src: iconApple,    size: 66,  x: '78%', y: '84%', rot: 12,  op: 0.75 },
+  { src: iconTree,     size: 110, x: '28%', y: '90%', rot: 0,   op: 0.7  },
+]
 
 defineProps({ guest: Boolean })
 const emit = defineEmits(['new'])
 </script>
 
 <template>
-  <div class="screen-anim">
-    <div style="display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+  <div class="screen-anim" style="position: relative; min-height: calc(100vh - 130px);">
+    <ScatterBg :items="SCATTER" full-width />
+    <div style="position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px">
       <div>
         <div style="font-size: 14px; color: var(--ink-soft); font-weight: 600">2026. 05. 20 화요일</div>
         <h1 class="hand" style="font-size: clamp(34px, 4vw, 46px); margin: 4px 0 0; line-height: 1.1">
           안녕, 오늘은 어떤 생각이 엉켰어요?
         </h1>
       </div>
-      <div class="float"><Doodles type="sun" :size="56" /></div>
     </div>
 
     <!-- 히어로 CTA -->
-    <div style="margin-top: 24px">
+    <div style="margin-top: 24px; position: relative; z-index: 1;">
       <SketchBox fill="#fff3d6" :radius="26" filter="wobC" :sw="2.8">
-        <div class="dash-hero-inner" style="padding: 30px 34px">
+        <div class="dash-hero-inner" style="padding: 30px 34px; position: relative;">
           <div style="flex: 1; min-width: 0">
             <div class="hand" style="font-size: 24px; color: var(--ink-soft); font-weight: 400; white-space: nowrap">머릿속이 시끄러울 땐</div>
             <div class="hand" style="font-size: clamp(30px, 3.4vw, 42px); margin: 2px 0 18px; white-space: nowrap">그냥 여기다 던져요</div>
             <SketchButton big fill="#e8763c" color="#fff" stroke="#3f372c" filter="wobB" @click="emit('new')">지금 어때요? →</SketchButton>
           </div>
-          <div class="float dash-hero-blob" style="flex-shrink: 0"><Doodles type="blob" :size="108" /></div>
+          <div class="dash-hero-blob" style="flex-shrink: 0; position: absolute; left: 40%; top: 0; bottom: 0; width: 300px; display: flex; align-items: center; justify-content: center;">
+            <img :src="mainPen" width="240" height="240" class="float" style="display:block;object-fit:contain;position:relative;z-index:1" />
+            <img :src="iconStar"    width="28" height="28" style="position:absolute;top:14px;left:20px;opacity:.9;transform:rotate(-10deg)" />
+            <img :src="iconHeart"   width="24" height="24" style="position:absolute;top:18px;right:14px;opacity:.85;transform:rotate(8deg)" />
+            <img :src="iconFlower"  width="28" height="28" style="position:absolute;bottom:14px;left:10px;opacity:.9;transform:rotate(-6deg)" />
+            <img :src="iconSparkle" width="22" height="22" style="position:absolute;bottom:22px;right:8px;opacity:.85;transform:rotate(12deg)" />
+            <img :src="iconCloud"   width="36" height="36" style="position:absolute;top:6px;left:100px;opacity:.8;transform:rotate(-4deg)" />
+            <img :src="iconMusic"   width="22" height="22" style="position:absolute;bottom:8px;right:50px;opacity:.8;transform:rotate(6deg)" />
+          </div>
         </div>
       </SketchBox>
     </div>
 
     <!-- AI가 본 내 사고 버릇 -->
-    <div style="margin-top: 40px">
+    <div style="margin-top: 40px; position: relative; z-index: 1;">
       <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 18px">
         <Doodles type="sparkle" :size="26" color="#7a64bf" />
         <h2 class="hand" style="font-size: 26px; margin: 0">AI가 본 내 사고 버릇</h2>
@@ -74,7 +116,7 @@ const emit = defineEmits(['new'])
       <div style="margin-top: 14px">
         <SketchBox fill="#fff3d6" :radius="16" filter="wobD" :sw="2.2">
           <div style="padding: 14px 16px; display: flex; gap: 10px; align-items: flex-start">
-            <span style="font-size: 18px">💡</span>
+            <span style="font-size: 18px">✦</span>
             <p style="font-size: 14px; line-height: 1.65; margin: 0; font-weight: 600; color: #7a5a1e">
               '상대의 침묵'을 '거절'로 읽는 버릇이 반복돼요. 다음에 비슷한 순간이 오면, '다른 이유 3가지'부터 떠올려 보면 흐름이 달라질 수 있어요.
             </p>
