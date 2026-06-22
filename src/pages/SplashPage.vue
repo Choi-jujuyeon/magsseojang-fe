@@ -2,27 +2,44 @@
 // S01 — 스플래시
 import ScatterBg from '../components/ScatterBg.vue'
 import Doodles from '../components/Doodles.vue'
+import mainPen from '../assets/MSJ-character/mainPen.png'
+import sun from '../assets/MSJ-icon/sun.png'
+import cloud from '../assets/MSJ-icon/cloud.png'
+import stars from '../assets/MSJ-icon/stars.png'
+import heart from '../assets/MSJ-icon/heart.png'
+import flower from '../assets/MSJ-icon/flower.png'
+import sparkle from '../assets/MSJ-icon/sparkle.png'
+import butterfly from '../assets/MSJ-icon/butterfly.png'
+import rainbow from '../assets/MSJ-icon/rainbow.png'
+import candy from '../assets/MSJ-icon/candy.png'
+import music from '../assets/MSJ-icon/music.png'
+import cat from '../assets/MSJ-icon/cat.png'
+import crown from '../assets/MSJ-icon/crown.png'
+import watermelon from '../assets/MSJ-icon/watermelon.png'
 
 const SCATTER = [
-  { type: 'sun', size: 92, x: '8%', y: '11%', rot: -8, op: 0.95 },
-  { type: 'cloud', size: 118, x: '62%', y: '7%', rot: 0, op: 0.9 },
-  { type: 'star', size: 66, color: '#d96cb0', x: '80%', y: '22%', rot: 12, op: 0.9 },
-  { type: 'heart', size: 50, x: '15%', y: '31%', rot: -10, op: 0.85 },
-  { type: 'sprout', size: 80, x: '10%', y: '72%', rot: 0, op: 0.9 },
-  { type: 'spiral', size: 70, x: '78%', y: '68%', rot: 8, op: 0.85 },
-  { type: 'squiggle', size: 130, x: '58%', y: '82%', rot: -6, op: 0.8 },
-  { type: 'star', size: 50, color: '#5aa860', x: '28%', y: '83%', rot: -14, op: 0.85 },
-  { type: 'flower', size: 64, x: '86%', y: '46%', rot: 6, op: 0.8 },
-  { type: 'sparkle', size: 44, color: '#e8763c', x: '6%', y: '52%', rot: 0, op: 0.8 },
+  { src: sun,         size: 124, x: '5%',  y: '7%',  rot: -8,  op: 0.9 },
+  { src: cloud,       size: 164, x: '60%', y: '5%',  rot: 0,   op: 0.85 },
+  { src: stars,       size: 94,  x: '80%', y: '18%', rot: 12,  op: 0.85 },
+  { src: heart,       size: 78,  x: '13%', y: '28%', rot: -10, op: 0.8 },
+  { src: crown,       size: 84,  x: '42%', y: '6%',  rot: 5,   op: 0.8 },
+  { src: flower,      size: 90,  x: '86%', y: '42%', rot: 6,   op: 0.8 },
+  { src: sparkle,     size: 70,  x: '4%',  y: '50%', rot: 0,   op: 0.75 },
+  { src: cat,         size: 92,  x: '72%', y: '30%', rot: -6,  op: 0.8 },
+  { src: butterfly,   size: 106, x: '74%', y: '66%', rot: 8,   op: 0.8 },
+  { src: rainbow,     size: 134, x: '52%', y: '79%', rot: -4,  op: 0.8 },
+  { src: candy,       size: 80,  x: '26%', y: '80%', rot: -14, op: 0.8 },
+  { src: music,       size: 84,  x: '9%',  y: '68%', rot: 5,   op: 0.75 },
+  { src: watermelon,  size: 90,  x: '88%', y: '78%', rot: -8,  op: 0.8 },
 ]
 </script>
 
 <template>
   <div class="screen-anim" style="flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
     <ScatterBg :items="SCATTER" />
-    <div style="position: relative; z-index: 2; text-align: center">
+    <div style="position: relative; z-index: 2; text-align: center; display: flex; flex-direction: column; align-items: center">
       <div style="animation: popIn .6s cubic-bezier(.2,.8,.3,1.2) both">
-        <Doodles type="logo" :size="168" />
+        <img :src="mainPen" width="168" height="168" style="display: block; object-fit: contain" />
       </div>
       <div class="hand" style="font-size: 84px; margin-top: 8px; letter-spacing: 3px; animation: popIn .6s .12s cubic-bezier(.2,.8,.3,1.2) both">막써장</div>
       <div style="position: relative; display: inline-block; margin-top: 4px; animation: screenIn .5s .3s both">

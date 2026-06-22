@@ -5,7 +5,41 @@ import SketchBox from '../components/SketchBox.vue'
 import Doodles from '../components/Doodles.vue'
 import ActionIcon from '../components/ActionIcon.vue'
 import MiniCard from '../components/MiniCard.vue'
+import ScatterBg from '../components/ScatterBg.vue'
 import { ACTIONS } from '../data/demo.js'
+import iconSun from '../assets/MSJ-icon/sun.png'
+import iconCloud from '../assets/MSJ-icon/cloud.png'
+import iconStar from '../assets/MSJ-icon/stars.png'
+import iconHeart from '../assets/MSJ-icon/heart.png'
+import iconCrown from '../assets/MSJ-icon/crown.png'
+import iconFlower from '../assets/MSJ-icon/flower.png'
+import iconSparkle from '../assets/MSJ-icon/sparkle.png'
+import iconCat from '../assets/MSJ-icon/cat.png'
+import iconButterfly from '../assets/MSJ-icon/butterfly.png'
+import iconRainbow from '../assets/MSJ-icon/rainbow.png'
+import iconCandy from '../assets/MSJ-icon/candy.png'
+import iconMusic from '../assets/MSJ-icon/music.png'
+import iconWatermelon from '../assets/MSJ-icon/watermelon.png'
+
+const SCATTER = [
+  { src: iconButterfly,  size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
+  { src: iconCrown,      size: 84,  x: '42%', y: '2%',  rot: 5,   op: 0.8  },
+  { src: iconRainbow,    size: 164, x: '60%', y: '2%',  rot: 0,   op: 0.85 },
+  { src: iconCat,        size: 94,  x: '80%', y: '8%',  rot: 12,  op: 0.85 },
+  { src: iconCandy,      size: 78,  x: '10%', y: '18%', rot: -10, op: 0.8  },
+  { src: iconWatermelon, size: 92,  x: '72%', y: '16%', rot: -6,  op: 0.8  },
+  { src: iconStar,       size: 70,  x: '30%', y: '22%', rot: 0,   op: 0.75 },
+  { src: iconFlower,     size: 90,  x: '86%', y: '38%', rot: 6,   op: 0.8  },
+  { src: iconSun,        size: 84,  x: '4%',  y: '42%', rot: 5,   op: 0.75 },
+  { src: iconHeart,      size: 80,  x: '55%', y: '44%', rot: -14, op: 0.8  },
+  { src: iconSparkle,    size: 106, x: '74%', y: '58%', rot: 8,   op: 0.8  },
+  { src: iconMusic,      size: 134, x: '12%', y: '62%', rot: -4,  op: 0.8  },
+  { src: iconCandy,      size: 90,  x: '88%', y: '68%', rot: -8,  op: 0.8  },
+  { src: iconButterfly,  size: 80,  x: '45%', y: '76%', rot: 10,  op: 0.75 },
+  { src: iconCrown,      size: 72,  x: '6%',  y: '82%', rot: -8,  op: 0.75 },
+  { src: iconRainbow,    size: 66,  x: '78%', y: '84%', rot: 12,  op: 0.75 },
+  { src: iconWatermelon, size: 110, x: '28%', y: '90%', rot: 0,   op: 0.7  },
+]
 
 const props = defineProps({
   cards: { type: Array, default: () => [] },
@@ -33,9 +67,10 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
 </script>
 
 <template>
-  <div class="screen-anim">
+  <div class="screen-anim" style="position: relative; min-height: calc(100vh - 130px);">
+    <ScatterBg :items="SCATTER" full-width />
     <!-- 상단: 오늘의 기분 (30%) + 이만큼만 해볼까요 (70%) -->
-    <div class="rec-top" style="margin-bottom: 28px; display: flex; gap: 16px; align-items: stretch">
+    <div class="rec-top" style="margin-bottom: 28px; display: flex; gap: 16px; align-items: stretch; position: relative; z-index: 1">
       <!-- 오늘의 기분 -->
       <div style="flex: 0 0 calc(30% - 8px); display: flex; flex-direction: column">
         <div class="hand" style="font-size: 26px; margin-bottom: 4px; padding-left: 2px; line-height: 1.2">오늘의 기분</div>
@@ -92,7 +127,7 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
     </div>
 
     <!-- 내 낙서장 -->
-    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: relative; z-index: 1">
       <h1 class="hand" style="font-size: clamp(30px, 3.4vw, 40px); margin: 0">내 낙서장</h1>
       <span style="font-size: 14px; color: var(--ink-soft); font-weight: 600">· 모두 {{ cards.length }}장</span>
       <div style="margin-left: auto; display: flex; gap: 8px">

@@ -46,7 +46,7 @@ const starred = ref(props.card.bookmarked ?? false)
           <p class="hand" style="font-size: 27px; line-height: 1.35; margin: 6px 0 20px">“{{ card.oneLine }}”</p>
           <SketchBox fill="#fff3d6" :radius="14" filter="wobD" :sw="2.2">
             <div style="padding: 12px 14px; display: flex; gap: 9px; align-items: center">
-              <span style="font-size: 20px">💡</span>
+              <span style="font-size: 20px">✦</span>
               <div>
                 <div style="font-size: 12px; color: #b8852a; font-weight: 700">기억할 것</div>
                 <div class="hand" style="font-size: 21px; color: #7a5a1e">{{ card.remember }}</div>

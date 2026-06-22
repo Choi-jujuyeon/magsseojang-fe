@@ -42,7 +42,7 @@ function send() {
     <div style="position: relative; box-shadow: rgba(63,55,44,0.25) 4px 5px 0; border-radius: 18px">
       <div class="sketch-bg" style="position: absolute; inset: 0; background: #fffaf0; border: 2.2px solid rgb(63,55,44); border-radius: 18px; filter: url('#wobC'); pointer-events: none; z-index: 0" />
       <div style="position: relative; z-index: 1; padding: 20px 20px 18px">
-        <div style="font-size: 11px; font-weight: 700; color: #9a8a72; letter-spacing: 0.08em; margin-bottom: 14px">💬 흐름 이어가기</div>
+        <div style="font-size: 11px; font-weight: 700; color: #9a8a72; letter-spacing: 0.08em; margin-bottom: 14px">흐름 이어가기</div>
 
         <!-- 메시지 목록 -->
         <div ref="listEl" style="max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px">

@@ -63,7 +63,7 @@ const SCATTER = [
               <div class="float" style="display: inline-block"><Doodles type="sprout" :size="64" /></div>
               <div class="hand" style="font-size: 38px; margin-top: 2px; letter-spacing: 6px">회원가입</div>
               <p style="font-size: 15px; color: var(--ink-soft); line-height: 1.6; margin: 8px 0 22px; font-weight: 500">
-                막써장에 오신 걸 환영해요 🌱
+                막써장에 오신 걸 환영해요
               </p>
             </div>
 

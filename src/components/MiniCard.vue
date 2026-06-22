@@ -30,7 +30,7 @@ const mood = () => NODE_TYPES[props.card.mood] || NODE_TYPES.interpretation
         </div>
         <p class="hand" style="font-size: 20px; line-height: 1.3; margin: 0">{{ card.oneLine }}</p>
         <div style="display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #b8852a">
-          <span style="font-size: 14px">💡</span>
+          <span style="font-size: 14px">✦</span>
           <span style="font-size: 13.5px; font-weight: 600">{{ card.remember }}</span>
         </div>
       </div>
