@@ -98,13 +98,13 @@ const TIMELINE = computed(() => {
 
 const GRAPH_NODES = computed(() => {
   const positions = [
-    { x: 8, y: 26 },
-    { x: 8, y: 116 },
-    { x: 8, y: 206 },
-    { x: 256, y: 62 },
-    { x: 256, y: 158 },
-    { x: 458, y: 104 },
-    { x: 500, y: 208 },
+    { x: 60, y: 60 },
+    { x: 60, y: 150 },
+    { x: 60, y: 240 },
+    { x: 300, y: 85 },
+    { x: 300, y: 185 },
+    { x: 520, y: 135 },
+    { x: 520, y: 235 },
   ];
 
   return segments.value
@@ -112,8 +112,11 @@ const GRAPH_NODES = computed(() => {
     .slice(0, positions.length)
     .map((segment, index) => ({
       ...positions[index],
-      text: shortText(segment.content, 22),
+      id: segment.id,
+      text: shortText(segment.content, 26),
       type: segment.type,
+      color: NODE_TYPES[segment.type]?.color ?? "#b8a98c",
+      soft: NODE_TYPES[segment.type]?.soft ?? "#f5ead6",
       hero: index === 0,
     }));
 });
@@ -241,36 +244,41 @@ const reportCallout = computed(() => {
                   </span>
                 </div>
                 <div class="dt-graph-wrap">
-                  <div class="dt-graph">
-                    <svg width="640" height="270" viewBox="0 0 640 270" fill="none">
-                      <path d="M160 44 C 205 44, 212 76, 254 76" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
-                      <path d="M160 48 C 215 64, 200 160, 254 172" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
-                      <path d="M175 220 C 215 216, 218 186, 254 178" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
-                      <path d="M180 132 C 330 138, 390 122, 456 120" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
-                      <path d="M398 78 C 430 82, 440 100, 456 114" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
-                      <path d="M520 134 C 530 168, 520 192, 540 206" stroke="#b8a98c" stroke-width="2" stroke-linecap="round" />
-                      <text x="196" y="38" class="dt-edge-label hand">해석유형</text>
-                      <text x="186" y="110" class="dt-edge-label hand">해석유형</text>
-                      <text x="208" y="200" class="dt-edge-label hand">해석유형</text>
-                      <text x="310" y="125" class="dt-edge-label hand">감정유형</text>
-                      <text x="416" y="88" class="dt-edge-label hand">감정유형</text>
-                      <text x="532" y="176" class="dt-edge-label hand">행동의도</text>
-                    </svg>
-                    <div
-                      v-for="(n, i) in graphNodes"
-                      :key="i"
-                      class="dt-gnode"
-                      :class="{ hero: n.hero }"
-                      :style="{
-                        left: n.x + 'px',
-                        top: n.y + 'px',
-                        background: NODE_TYPES[n.type].soft,
-                        borderColor: NODE_TYPES[n.type].color,
-                      }"
-                    >
-                      {{ n.text }}
-                    </div>
-                  </div>
+                  <svg class="dt-graph" viewBox="0 0 640 310" role="img" aria-label="사고 흐름 구조 그래프">
+                    <template v-for="relation in relations" :key="`${relation.from}-${relation.to}`">
+                      <path
+                        v-if="GRAPH_NODES.find((n) => n.id === relation.from) && GRAPH_NODES.find((n) => n.id === relation.to)"
+                        :d="`
+          M ${GRAPH_NODES.find((n) => n.id === relation.from).x + 96}
+            ${GRAPH_NODES.find((n) => n.id === relation.from).y}
+          C ${GRAPH_NODES.find((n) => n.id === relation.from).x + 170}
+            ${GRAPH_NODES.find((n) => n.id === relation.from).y},
+            ${GRAPH_NODES.find((n) => n.id === relation.to).x - 70}
+            ${GRAPH_NODES.find((n) => n.id === relation.to).y},
+            ${GRAPH_NODES.find((n) => n.id === relation.to).x - 8}
+            ${GRAPH_NODES.find((n) => n.id === relation.to).y}
+        `"
+                        fill="none"
+                        stroke="#b8a98c"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                      />
+                    </template>
+
+                    <g v-for="(n, i) in GRAPH_NODES" :key="n.id ?? i" :transform="`translate(${n.x}, ${n.y - 26})`">
+                      <rect x="0" y="0" width="170" height="52" rx="18" :fill="n.soft" :stroke="n.color" stroke-width="2.4" />
+
+                      <circle cx="18" cy="26" r="6" :fill="n.color" />
+
+                      <text x="32" y="22" class="dt-node-type" :fill="n.color">
+                        {{ NODE_TYPES[n.type]?.ko ?? n.type }}
+                      </text>
+
+                      <text x="32" y="39" class="dt-node-text">
+                        {{ n.text }}
+                      </text>
+                    </g>
+                  </svg>
                 </div>
               </div>
             </SketchBox>
@@ -699,5 +707,29 @@ const reportCallout = computed(() => {
   .dt-row3 {
     grid-template-columns: 1fr;
   }
+}
+.dt-graph-wrap {
+  width: 100%;
+  height: 330px;
+  position: relative;
+}
+
+.dt-graph {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.dt-node-type {
+  font-size: 11px;
+  font-weight: 900;
+  font-family: inherit;
+}
+
+.dt-node-text {
+  font-size: 11px;
+  font-weight: 800;
+  fill: #3f3528;
+  font-family: inherit;
 }
 </style>
