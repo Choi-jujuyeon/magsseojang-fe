@@ -126,7 +126,7 @@ function sideSubmit() {
               <div style="flex: 1; text-align: left">
                 <div class="hand" style="font-size: 16px; line-height: 1.2">친구 요청이 왔어요!</div>
                 <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-top: 1px">
-                  {{ friendRequest.from }}님이 보냈어요
+                  <b style="font-weight: 800; color: var(--ink)">{{ friendRequest.from }}</b>님이 보냈어요
                 </div>
               </div>
               <div style="display: flex; gap: 6px; width: 100%; margin-top: 2px">
