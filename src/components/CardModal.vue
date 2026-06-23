@@ -1,24 +1,31 @@
 <script setup>
 // 인사이트 카드 모달 — 상세보기(왼쪽) / 닫기(오른쪽)
-import SketchBox from './SketchBox.vue'
-import SketchButton from './SketchButton.vue'
-import TagChip from './TagChip.vue'
-import Doodles from './Doodles.vue'
-import { ref } from 'vue'
-import { NODE_TYPES } from '../data/demo.js'
+import SketchBox from "./SketchBox.vue";
+import SketchButton from "./SketchButton.vue";
+import TagChip from "./TagChip.vue";
+import Doodles from "./Doodles.vue";
+import { computed } from "vue";
+import { NODE_TYPES } from "../data/demo.js";
 
 const props = defineProps({
   card: { type: Object, required: true },
-})
-const emit = defineEmits(['save', 'close', 'bookmark'])
+});
+const emit = defineEmits(["save", "close", "bookmark"]);
 
-const m = () => NODE_TYPES[props.card.mood]
-const starred = ref(props.card.bookmarked ?? false)
+const m = () => NODE_TYPES[props.card.mood];
+const starred = computed(() => props.card.bookmarked ?? false);
+
+function toggleBookmark() {
+  emit("bookmark", {
+    ...props.card,
+    bookmarked: !starred.value,
+  });
+}
 </script>
 
 <template>
   <div class="modal-bg" @click="emit('close')">
-    <div style="width: 100%; max-width: 440px; animation: popIn .35s cubic-bezier(.2,.8,.3,1.2) both" @click.stop>
+    <div style="width: 100%; max-width: 440px; animation: popIn 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.2) both" @click.stop>
       <SketchBox fill="var(--card)" :radius="24" filter="wobC" :sw="3">
         <div style="padding: 24px 24px 26px; position: relative; overflow: hidden">
           <div style="position: absolute; right: -10px; top: -8px; opacity: 0.25">
@@ -26,12 +33,19 @@ const starred = ref(props.card.bookmarked ?? false)
           </div>
           <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px">
             <span class="hand" style="font-size: 22px">오늘의 한 장</span>
-            <button @click.stop="starred = !starred; emit('bookmark', { ...card, bookmarked: starred })" style="background: none; border: none; cursor: pointer; padding: 2px; line-height: 0; transition: transform .15s" :style="{ transform: starred ? 'scale(1.15)' : 'scale(1)' }">
+            <button
+              @click.stop="toggleBookmark"
+              style="background: none; border: none; cursor: pointer; padding: 2px; line-height: 0; transition: transform 0.15s"
+              :style="{ transform: starred ? 'scale(1.15)' : 'scale(1)' }"
+            >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2 L14.9 9.1 L22.5 9.7 L17 14.5 L18.7 22 L12 18 L5.3 22 L7 14.5 L1.5 9.7 L9.1 9.1 Z"
+                <path
+                  d="M12 2 L14.9 9.1 L22.5 9.7 L17 14.5 L18.7 22 L12 18 L5.3 22 L7 14.5 L1.5 9.7 L9.1 9.1 Z"
                   :fill="starred ? '#e8763c' : 'none'"
                   :stroke="starred ? '#e8763c' : '#b8a98c'"
-                  stroke-width="1.8" stroke-linejoin="round"/>
+                  stroke-width="1.8"
+                  stroke-linejoin="round"
+                />
               </svg>
             </button>
           </div>
