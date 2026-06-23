@@ -180,12 +180,9 @@ a { color: inherit; }
 
 /* modal overlay — 메인 영역만 덮음 (탑바/사이드바 제외) */
 .modal-bg {
-  position: fixed; top: 66px; left: 236px; right: 0; bottom: 0;
+  position: fixed; top: 66px; left: 0; right: 0; bottom: 0;
   z-index: 120; display: flex; align-items: center; justify-content: center;
   padding: 24px; background: rgba(40,34,26,.42); animation: screenIn .2s both;
-}
-@media (max-width: 900px) {
-  .modal-bg { left: 0; }
 }
 /* 앱 진입 전 화면의 모달은 전체 덮음 */
 .entry .modal-bg { top: 0; left: 0; }
@@ -200,10 +197,10 @@ a { color: inherit; }
   transition: background .2s, border-color .2s;
   background: transparent;
 }
-.mssj-check-icon.checked { background: #4caf50; border-color: #4caf50; }
-/* 완료된 액션 — 카드 전체 초록 */
-button.act-check[data-checked="1"] .sketch-bg { background: #4caf50 !important; border-color: #3a9140 !important; }
-button.act-check[data-checked="1"] { opacity: .75; }
+.mssj-check-icon.checked { background: #5aa860; border-color: #5aa860; }
+/* 완료된 액션 — 카드 연한 초록 */
+button.act-check[data-checked="1"] .sketch-bg { background: #dcefda !important; border-color: #5aa860 !important; }
+button.act-check[data-checked="1"] { opacity: .85; }
 
 /* 스플래시 팝인 루프 (로그인 왼쪽 컬럼) */
 @keyframes mssjPopCycle {

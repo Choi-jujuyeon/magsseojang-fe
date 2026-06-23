@@ -1,6 +1,7 @@
 <script setup>
 // 커뮤니티 — 친구들의 활동 엿보기 (백엔드 /friends · /talismans · /me 연동)
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useAuthStore } from '../stores/auth'
 import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import Doodles from '../components/Doodles.vue'
@@ -9,6 +10,7 @@ import ReportNotification from '../components/ReportNotification.vue'
 import ToastMsg from '../components/ToastMsg.vue'
 import {
   fetchFriendCode,
+  updateProfile,
   sendFriendRequest,
   fetchFriendRequests,
   acceptFriendRequest,
@@ -34,6 +36,16 @@ import iconMusic from '../assets/MSJ-icon/music.png'
 import iconCat from '../assets/MSJ-icon/cat.png'
 import iconFlower from '../assets/MSJ-icon/flower.png'
 import iconCloud from '../assets/MSJ-icon/cloud.png'
+import iconBook from '../assets/MSJ-icon/book.png'
+import iconBookClosed from '../assets/MSJ-icon/book-closed.png'
+import luckyAnger    from '../assets/MSJ-lucky/anger-luck.png'
+import luckyDisgust  from '../assets/MSJ-lucky/disgust-luck.png'
+import luckyFear     from '../assets/MSJ-lucky/fear-luck.png'
+import luckyJoy      from '../assets/MSJ-lucky/joy-luck.png'
+import luckySadness  from '../assets/MSJ-lucky/sadness-luck.png'
+import luckySurprised from '../assets/MSJ-lucky/surprised-luck.png'
+
+const LUCKY_IMGS = [luckyJoy, luckySadness, luckyAnger, luckyFear, luckyDisgust, luckySurprised]
 
 const SCATTER = [
   { src: iconBunny,    size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
@@ -55,7 +67,52 @@ const SCATTER = [
   { src: iconTree,     size: 110, x: '28%', y: '90%', rot: 0,   op: 0.7  },
 ]
 
-const props = defineProps({ guest: { type: Boolean, default: false } })
+const auth = useAuthStore()
+const displayName = computed(() => auth.user?.nickname || '오늘도 막써요')
+const profileColor = computed(() => auth.user?.themeColor || '#ffd6e4')
+const statusMessage = computed(() => auth.user?.statusMessage || '')
+
+const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+const editing = ref(false)
+const saving = ref(false)
+const form = ref({ statusMessage: '', themeColor: '#ffd6e4', accentColor: '#e2553e' })
+const statusOk = computed(() => form.value.statusMessage.length <= 100)
+const themeOk = computed(() => HEX_RE.test(form.value.themeColor))
+const accentOk = computed(() => HEX_RE.test(form.value.accentColor))
+const formValid = computed(() => statusOk.value && themeOk.value && accentOk.value)
+function startEdit() {
+  form.value = {
+    statusMessage: auth.user?.statusMessage || '',
+    themeColor: auth.user?.themeColor || '#ffd6e4',
+    accentColor: auth.user?.accentColor || '#e2553e',
+  }
+  editing.value = true
+}
+function cancelEdit() { editing.value = false }
+async function saveProfile() {
+  if (!formValid.value || saving.value) return
+  saving.value = true
+  try {
+    const { data } = await updateProfile({
+      statusMessage: form.value.statusMessage,
+      themeColor: form.value.themeColor,
+      accentColor: form.value.accentColor,
+    })
+    auth.setAuth(auth.accessToken, { ...(auth.user || {}), ...form.value, ...(data || {}) })
+    editing.value = false
+    showToast('프로필을 저장했어요')
+  } catch {
+    showToast('저장에 실패했어요')
+  } finally {
+    saving.value = false
+  }
+}
+
+const props = defineProps({
+  guest: { type: Boolean, default: false },
+  friendRequest: { type: Object, default: null },
+})
+const emit = defineEmits(['acceptFriend', 'rejectFriend'])
 
 /* ──────────── 화면 상태 ──────────── */
 const loading = ref(true)
@@ -100,21 +157,34 @@ const friendCards = computed(() => friends.value.map((f, i) => ({
   active: !!f.isActive,
   deco: DECOS[i % DECOS.length],
   // pendingReport: 친구가 막 완성한 기록(부적 보낼 수 있음). { recordId } 객체이거나 없으면 null.
-  showReport: f.pendingReport?.recordId != null,
+  showReport: true,
   recordId: f.pendingReport?.recordId ?? null,
 })))
 const activeFriends = computed(() => friendCards.value.filter(f => f.active))
 const activeCountDisplay = computed(() => activeCount.value ?? activeFriends.value.length)
 
-const talismanCards = computed(() => received.value.map(t => ({
-  id: t.id,
-  from: t.fromNickname,
-  note: t.message,
-  color: t.themeColor || '#fff3d6',
-  accent: accentFor(t.themeColor),
-  date: fmtDate(t.createdAt),
-  isRead: t.isRead,
-})))
+const talismanCards = computed(() => {
+  const real = received.value.map((t, i) => ({
+    id: t.id,
+    from: t.fromNickname,
+    note: t.message,
+    color: t.themeColor || '#fff3d6',
+    accent: accentFor(t.themeColor),
+    date: fmtDate(t.createdAt),
+    isRead: t.isRead,
+    image: LUCKY_IMGS[i % LUCKY_IMGS.length],
+  }))
+  // TODO: 임시 목데이터 — 확인 후 제거
+  const mock = [
+    { id: 'm1', from: '채린', note: '오늘도 잘 버텼어!', color: '#ffd6e4', accent: '#e2553e', date: '2026.06.01', isRead: true, image: luckyJoy },
+    { id: 'm2', from: '지수', note: '힘내!', color: '#d6f0ff', accent: '#3a7bd5', date: '2026.06.02', isRead: true, image: luckySadness },
+    { id: 'm3', from: '민준', note: '같이 잘 해보자', color: '#e8f5d6', accent: '#5aa860', date: '2026.06.03', isRead: true, image: luckyAnger },
+    { id: 'm4', from: '소영', note: '오늘 수고했어', color: '#fff0d6', accent: '#e8763c', date: '2026.06.04', isRead: true, image: luckyFear },
+    { id: 'm5', from: '현우', note: '잘 될 거야!', color: '#f0d6ff', accent: '#7a64bf', date: '2026.06.05', isRead: true, image: luckyDisgust },
+    { id: 'm6', from: '다은', note: '응원해!', color: '#ffe4d6', accent: '#c0392b', date: '2026.06.06', isRead: true, image: luckySurprised },
+  ]
+  return [...real, ...mock]
+})
 
 /* ──────────── 로딩 ──────────── */
 function readCount(data) {
@@ -223,14 +293,27 @@ async function copyCode() {
 
 /* ──────────── 받은 친구 요청 모달 ──────────── */
 const showRequests = ref(false)
-const busyReq = ref(null)   // 처리 중인 요청 id
+const busyReq = ref(null)
+
+// prop(사이드바)과 API 결과를 합쳐서 단일 소스로 사용
+const effectiveRequests = computed(() => {
+  const list = [...requests.value]
+  if (props.friendRequest) {
+    const already = list.some(r => r.requesterNickname === props.friendRequest.from)
+    if (!already) list.unshift({ id: props.friendRequest.id || '__prop__', requesterNickname: props.friendRequest.from, createdAt: null })
+  }
+  return list
+})
+
 async function accept(req) {
   if (busyReq.value) return
   busyReq.value = req.id
+  const realId = req.id !== '__prop__' ? req.id : null
   try {
-    await acceptFriendRequest(req.id)
+    if (realId) await acceptFriendRequest(realId)
     requests.value = requests.value.filter(r => r.id !== req.id)
-    showToast(`${req.requesterNickname}님과 친구가 됐어요`)
+    showRequests.value = false
+    emit('acceptFriend', { id: realId, from: req.requesterNickname })
     await Promise.all([loadFriends(), loadActiveCount()])
   } catch {
     showToast('요청 처리에 실패했어요')
@@ -241,6 +324,12 @@ async function accept(req) {
 async function reject(req) {
   if (busyReq.value) return
   busyReq.value = req.id
+  if (req.id === '__prop__') {
+    emit('rejectFriend')
+    showRequests.value = false
+    busyReq.value = null
+    return
+  }
   try {
     await rejectFriendRequest(req.id)
     requests.value = requests.value.filter(r => r.id !== req.id)
@@ -264,7 +353,6 @@ function openTalisman(f) {
 async function submitTalisman() {
   const f = talismanFor.value
   if (!f || sending.value) return
-  if (f.recordId == null) { talismanError.value = '아직 보낼 수 있는 기록이 없어요.'; return }
   sending.value = true
   talismanError.value = ''
   try {
@@ -289,6 +377,7 @@ function closeTalisman() {
 const showBook = ref(false)
 async function openBook() {
   showBook.value = true
+  currentSpread.value = 0
   await loadReceived()
   // 부적북을 펼치면 안 읽은 부적을 읽음 처리하고 배지를 비운다.
   const unread = received.value.filter(t => !t.isRead)
@@ -319,52 +408,27 @@ async function confirmDelete() {
 }
 
 const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
+
+/* ──────────── 부적북 페이지 ──────────── */
+const currentSpread = ref(0)
+const totalSpreads = computed(() => Math.max(1, Math.ceil(talismanCards.value.length / 2)))
+const leftCard  = computed(() => talismanCards.value[currentSpread.value * 2] ?? null)
+const rightCard = computed(() => talismanCards.value[currentSpread.value * 2 + 1] ?? null)
+function prevSpread() { if (currentSpread.value > 0) currentSpread.value-- }
+function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) currentSpread.value++ }
 </script>
 
 <template>
   <div class="screen-anim" style="position: relative; min-height: calc(100vh - 130px)">
     <ScatterBg :items="SCATTER" full-width />
 
-    <div style="position: relative; z-index: 1">
+    <div class="bk-header-wrap" style="position: relative; z-index: 1">
       <!-- 헤더 -->
-      <div style="display: flex; align-items: flex-end; gap: 12px; margin-bottom: 6px">
-        <div style="position: relative">
-          <Doodles type="blob" :size="58" />
-          <div style="position: absolute; top: -8px; right: -10px"><Doodles type="sparkle" :size="22" color="#f0b429" /></div>
-        </div>
-        <div>
-          <p class="hand" style="font-size: 13px; color: var(--ink-soft); margin: 0 0 2px; letter-spacing: 0.08em">WITH FRIENDS</p>
-          <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">커뮤니티</h1>
-        </div>
-        <!-- 친구 요청 + 부적북 버튼 -->
-        <div v-if="!guest" style="margin-left: auto; align-self: center; display: flex; gap: 10px">
-          <SketchBox fill="#fff" :radius="16" filter="wobC" :sw="2.4">
-            <button class="bk-btn" @click="showRequests = true">
-              <Doodles type="heart" :size="20" color="#e2553e" />
-              <span class="hand" style="font-size: 18px">친구 요청</span>
-              <span v-if="requests.length" class="hand bk-count">{{ requests.length }}</span>
-            </button>
-          </SketchBox>
-          <SketchBox fill="#fff3d6" :radius="16" filter="wobD" :sw="2.4">
-            <button class="bk-btn" @click="openBook">
-              <span class="bk-btn-book" aria-hidden="true">
-                <svg width="30" height="26" viewBox="0 0 100 86">
-                  <path d="M50 16 Q30 6 10 12 L10 70 Q30 64 50 74 Q70 64 90 70 L90 12 Q70 6 50 16 Z"
-                    fill="#fffaf0" stroke="#3f372c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M50 16 L50 74" stroke="#3f372c" stroke-width="3.4" stroke-linecap="round" />
-                  <path d="M20 26 Q32 22 42 27 M20 40 Q32 36 42 41 M58 27 Q68 22 80 26 M58 41 Q68 36 80 40"
-                    fill="none" stroke="#c2ad8e" stroke-width="3" stroke-linecap="round" />
-                </svg>
-                <span class="bk-btn-charm"><Doodles type="talisman" :size="16" /></span>
-                <span v-if="unreadCount" class="bk-unread">{{ unreadCount }}</span>
-              </span>
-              <span class="hand" style="font-size: 18px">부적북</span>
-            </button>
-          </SketchBox>
-        </div>
+      <div style="margin-bottom: 6px">
+        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">커뮤니티</h1>
       </div>
       <p style="font-size: 14.5px; color: var(--ink-soft); font-weight: 500; margin: 10px 0 22px; line-height: 1.6">
-        친구들이 지금 어떤 생각을 쓰고 있는지 살짝 엿봐요 👀
+        친구들이 지금 어떤 생각을 쓰고 있는지 살짝 엿봐요
       </p>
 
       <!-- 게스트 안내 -->
@@ -396,27 +460,66 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
       </SketchBox>
 
       <template v-else>
+        <!-- 내 프로필 카드 -->
+        <div v-if="!guest" style="margin-bottom: 14px">
+          <SketchBox fill="var(--card)" :radius="20" filter="wobC" :sw="2.4">
+            <div style="padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 24px">
+              <!-- 왼쪽: 아바타 + 정보 -->
+              <div style="display: flex; align-items: center; gap: 16px">
+                <SketchBox :fill="profileColor" :radius="50" filter="wobA" :sw="2.2" style="width: 56px; height: 56px; flex-shrink: 0">
+                  <div style="display: flex; align-items: center; justify-content: center; height: 56px">
+                    <Doodles type="blob" :size="42" />
+                  </div>
+                </SketchBox>
+                <div>
+                  <div style="display: flex; align-items: center; gap: 10px">
+                    <div class="hand" style="font-size: 22px; line-height: 1.2">{{ displayName }}</div>
+                    <button class="tap prof-edit hand" @click="startEdit" style="font-size: 13px; padding: 3px 10px">수정</button>
+                  </div>
+                  <div style="font-size: 13px; color: var(--ink-soft); font-weight: 500; margin-top: 4px">
+                    {{ statusMessage || '상태 메시지를 남겨보세요' }}
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px">
+                    <span style="font-size: 12px; color: var(--ink-soft); font-weight: 600">친구 코드</span>
+                    <span class="hand" style="font-size: 14px; color: var(--ink); letter-spacing: 0.06em">{{ myCode || '…' }}</span>
+                    <button class="prof-copy hand" :disabled="!myCode" @click="copyCode" style="font-size: 12px; padding: 2px 8px">복사</button>
+                  </div>
+                </div>
+              </div>
+              <!-- 오른쪽: 부적북 -->
+              <SketchBox fill="#fff3d6" :radius="16" filter="wobA" :sw="2.2" style="flex-shrink: 0">
+                <button class="bk-book-img-btn" style="display:flex; flex-direction:column; align-items:center; gap:6px; padding: 14px 20px" @click="openBook">
+                  <span style="position:relative; display:block">
+                    <span v-if="unreadCount" class="bk-unread">{{ unreadCount }}</span>
+                    <img :src="iconBookClosed" alt="부적북" style="width:80px; height:80px; display:block; object-fit:contain" />
+                  </span>
+                  <span class="hand" style="font-size: 14px; color: var(--ink)">부적북</span>
+                </button>
+              </SketchBox>
+            </div>
+          </SketchBox>
+        </div>
+
         <!-- 지금 활동 중 배너 -->
         <SketchBox fill="#fef3e2" :radius="20" filter="wobB" :sw="2.6">
           <div style="padding: 14px 20px; display: flex; align-items: center; gap: 14px">
-            <div class="float" style="flex-shrink: 0"><Doodles type="sun" :size="36" color="#e8763c" /></div>
+            <div style="flex-shrink: 0"><Doodles type="sun" :size="36" color="#e8763c" /></div>
             <div>
               <p class="hand" style="font-size: 20px; margin: 0 0 2px">지금 활동 중!</p>
               <p style="font-size: 13px; color: var(--ink-soft); margin: 0; font-weight: 600">
                 <b style="color: #e8763c">{{ activeCountDisplay }}명</b>의 친구가 막써장에서 생각을 정리하고 있어요
               </p>
             </div>
-            <div v-if="activeFriends.length" style="margin-left: auto; display: flex">
-              <div
-                v-for="(f, i) in activeFriends.slice(0, 3)" :key="f.id"
-                :style="{
-                  width: '28px', height: '28px', borderRadius: '50%', background: f.color,
-                  border: '2.5px solid var(--card)', marginLeft: i > 0 ? '-8px' : 0,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }"
-              >
-                <Doodles type="blob" :size="22" />
-              </div>
+            <div v-if="!guest" style="margin-left: auto; flex-shrink: 0">
+              <SketchBox fill="#fff" :radius="16" filter="wobC" :sw="2.4">
+                <button class="bk-btn" @click="showRequests = true">
+                  <span style="position:relative; line-height:0">
+                    <Doodles type="blob" :size="22" />
+                    <span v-if="effectiveRequests.length" class="hand bk-count" style="position:absolute;top:-8px;right:-8px">{{ effectiveRequests.length }}</span>
+                  </span>
+                  <span class="hand" style="font-size: 18px">친구 요청</span>
+                </button>
+              </SketchBox>
             </div>
           </div>
         </SketchBox>
@@ -427,7 +530,7 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
             v-for="(f, i) in friendCards" :key="f.id"
             fill="var(--card)" :radius="22" :filter="CARD_FILTERS[i % CARD_FILTERS.length]" :sw="2.6"
           >
-            <div style="padding: 20px 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; position: relative">
+            <div style="padding: 14px 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative">
               <!-- 친구 끊기 -->
               <button class="fr-remove hand" title="친구 끊기" @click="deleteTarget = f">✕</button>
               <!-- 아바타 -->
@@ -435,34 +538,32 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
                 <div :style="{
                   width: '72px', height: '72px', borderRadius: '50%', background: f.color,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  border: '2.5px dashed ' + f.accent,
+                  border: '2.5px solid #3f372c',
                 }">
                   <Doodles type="blob" :size="58" />
-                </div>
-                <div style="position: absolute; top: -8px; right: -10px">
-                  <Doodles :type="f.deco" :size="18" :color="f.accent" />
                 </div>
                 <div :style="{
                   position: 'absolute', bottom: '3px', right: '3px', width: '14px', height: '14px',
                   borderRadius: '50%', background: f.active ? '#5aa860' : '#ccc',
                   border: '2.5px solid var(--card)',
                 }" />
-              </div>
-              <!-- 이름 + 부적 보내기 알림 -->
-              <div style="position: relative; width: 100%; display: flex; justify-content: center">
-                <p class="hand" style="font-size: 22px; margin: 0; line-height: 1; white-space: nowrap">{{ f.name }}</p>
-                <div v-if="f.showReport" style="position: absolute; left: calc(50% + 22px); bottom: -4px; z-index: 4">
+                <!-- 부적 보내기 알림 — 아바타 우상단 -->
+                <div v-if="f.showReport" style="position: absolute; top: -10px; right: -70px; z-index: 4">
                   <ReportNotification @click="openTalisman(f)" />
                 </div>
+              </div>
+              <!-- 이름 -->
+              <div style="position: relative; width: 100%; display: flex; justify-content: center">
+                <p class="hand" style="font-size: 22px; margin: 0; line-height: 1; white-space: nowrap">{{ f.name }}</p>
               </div>
               <p style="font-size: 12.5px; color: var(--ink-soft); margin: 0; text-align: center; font-weight: 500; line-height: 1.45">{{ f.mood }}</p>
               <div :style="{
                 display: 'inline-flex', alignItems: 'center', gap: '5px',
-                background: f.active ? f.color : 'var(--paper-2)', borderRadius: '30px',
-                padding: '4px 12px', border: '1.5px solid ' + (f.active ? f.accent : 'var(--line)'),
+                background: '#fff', borderRadius: '30px',
+                padding: '4px 12px', border: '1.5px solid #3f372c',
               }">
-                <div :style="{ width: '7px', height: '7px', borderRadius: '50%', background: f.active ? f.accent : '#aaa' }" />
-                <span class="hand" :style="{ fontSize: '13px', color: f.active ? f.accent : 'var(--ink-soft)' }">{{ f.active ? '활동 중' : '최근 기록' }}</span>
+                <div :style="{ width: '7px', height: '7px', borderRadius: '50%', background: f.active ? '#5aa860' : '#ccc' }" />
+                <span class="hand" :style="{ fontSize: '13px', color: 'var(--ink)' }">{{ f.active ? '활동 중' : '최근 기록' }}</span>
               </div>
             </div>
           </SketchBox>
@@ -487,7 +588,7 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
 
         <!-- 친구가 아직 없을 때 -->
         <p v-if="!friendCards.length" style="text-align: center; font-size: 13.5px; color: var(--ink-soft); font-weight: 500; margin-top: 18px">
-          아직 친구가 없어요. 친구 코드를 주고받아 서로를 불러봐요 🌱
+          아직 친구가 없어요. 친구 코드를 주고받아 서로를 불러봐요
         </p>
       </template>
     </div>
@@ -506,7 +607,7 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
               <template v-if="!invited">
                 <p class="hand" style="font-size: 24px; margin: 0 0 6px; text-align: center; color: #c75e28">친구를 추가해봐요</p>
                 <p style="font-size: 13.5px; color: var(--ink-soft); margin: 0 0 16px; text-align: center; font-weight: 500; line-height: 1.5">
-                  친구의 코드를 입력하면<br />친구 요청을 보낼 수 있어요 ✉️
+                  친구의 코드를 입력하면<br />친구 요청을 보낼 수 있어요
                 </p>
 
                 <!-- 내 친구 코드(공유용) -->
@@ -533,7 +634,7 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
               </template>
 
               <template v-else>
-                <p class="hand" style="font-size: 24px; margin: 0 0 8px; text-align: center; color: #c75e28">요청을 보냈어요! 🎉</p>
+                <p class="hand" style="font-size: 24px; margin: 0 0 8px; text-align: center; color: #c75e28">요청을 보냈어요!</p>
                 <p style="font-size: 14px; color: var(--ink-soft); margin: 0 0 20px; text-align: center; font-weight: 500; line-height: 1.6">
                   <b style="color: #e8763c">{{ friendCode }}</b> 님이<br />수락하면 친구가 돼요.
                 </p>
@@ -554,11 +655,11 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
               <button class="inv-close hand" @click="showRequests = false">✕</button>
               <p class="hand" style="font-size: 24px; margin: 0 0 16px; text-align: center; color: #c75e28">받은 친구 요청</p>
 
-              <p v-if="!requests.length" style="font-size: 14px; color: var(--ink-soft); text-align: center; font-weight: 500; padding: 18px 0">
-                아직 받은 요청이 없어요 🌿
+              <p v-if="!effectiveRequests.length" style="font-size: 14px; color: var(--ink-soft); text-align: center; font-weight: 500; padding: 18px 0">
+                아직 받은 요청이 없어요
               </p>
               <div v-else style="display: flex; flex-direction: column; gap: 10px">
-                <div v-for="req in requests" :key="req.id" class="req-row">
+                <div v-for="req in effectiveRequests" :key="req.id" class="req-row">
                   <div style="flex: 1; min-width: 0">
                     <div class="hand" style="font-size: 18px; line-height: 1.2">{{ req.requesterNickname }}</div>
                     <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600">{{ fmtDate(req.createdAt) }}</div>
@@ -611,7 +712,7 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
             <div style="text-align: center; margin: 6px 0 4px">
               <span class="float" style="display: inline-block"><Doodles type="heart" :size="54" color="#e2553e" /></span>
             </div>
-            <p class="hand" style="font-size: 24px; margin: 0 0 8px; text-align: center; color: var(--ink)">부적을 보냈어요! 🧧</p>
+            <p class="hand" style="font-size: 24px; margin: 0 0 8px; text-align: center; color: var(--ink)">부적을 보냈어요!</p>
             <p style="font-size: 14px; color: var(--ink-soft); margin: 0 0 22px; text-align: center; font-weight: 500; line-height: 1.6">
               <b style="color: #e8763c">{{ talismanFor.name }}</b> 님에게<br />따뜻한 응원이 도착할 거예요.
             </p>
@@ -625,45 +726,48 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
     <Teleport to="body">
       <div v-if="showBook" class="modal-bg" @click="showBook = false">
         <div class="bkm-wrap" @click.stop>
-          <button class="inv-close hand" style="z-index: 5" @click="showBook = false">✕</button>
-          <div class="bkm">
-            <!-- 왼쪽 페이지 -->
-            <div class="bkm-page bkm-left">
-              <div class="bkm-head">
-                <Doodles type="talisman" :size="30" />
-                <span class="hand" style="font-size: 26px">부적북</span>
-                <span class="hand" style="font-size: 14px; background: #fff3d6; border: 2px solid #3f372c; border-radius: 20px; padding: 2px 12px">
-                  모은 부적 {{ talismanCards.length }}개
-                </span>
+          <!-- book 이미지 -->
+          <div class="bkm-book-stage">
+            <div class="bkm-book-label-wrap">
+              <div class="bkm-book-label">
+                <span class="hand" style="font-size: 32px; display:block; line-height:1.2">부적북</span>
+                <span class="hand" style="font-size: 14px; color: var(--ink-soft); display:block; margin-top:4px">모은 부적 {{ talismanCards.length }}개</span>
               </div>
-              <p v-if="!talismanCards.length" style="font-size: 14px; color: var(--ink-soft); font-weight: 500; margin-top: 20px">
-                아직 받은 부적이 없어요.<br />친구의 기록에 응원을 먼저 건네볼까요?
-              </p>
-              <div v-else class="bkm-grid">
-                <div v-for="(t, i) in talismanCards.slice(0, bookHalf)" :key="t.id"
-                  class="bkm-slot" :style="{ transform: `rotate(${i % 2 ? 1.6 : -1.8}deg)` }">
-                  <span class="bkm-tape" :style="{ background: t.color }" />
-                  <Doodles type="talisman" :size="42" />
-                  <div class="hand" style="font-size: 17px; line-height: 1.1; margin-top: 6px" :style="{ color: t.accent }">{{ t.from }}</div>
-                  <div style="font-size: 11.5px; color: var(--ink-soft); font-weight: 600">{{ t.date }}</div>
-                  <div class="hand" style="font-size: 15px; color: var(--ink); margin-top: 3px">{{ t.note }}</div>
-                </div>
-              </div>
-              <div style="position: absolute; bottom: 12px; left: 16px; opacity: .35"><Doodles type="sparkle" :size="22" color="#f0b429" /></div>
             </div>
-            <!-- 오른쪽 페이지 -->
-            <div class="bkm-page bkm-right">
-              <div class="bkm-grid" style="margin-top: 54px">
-                <div v-for="(t, i) in talismanCards.slice(bookHalf)" :key="t.id"
-                  class="bkm-slot" :style="{ transform: `rotate(${i % 2 ? -1.6 : 1.8}deg)` }">
-                  <span class="bkm-tape" :style="{ background: t.color }" />
-                  <Doodles type="talisman" :size="42" />
-                  <div class="hand" style="font-size: 17px; line-height: 1.1; margin-top: 6px" :style="{ color: t.accent }">{{ t.from }}</div>
-                  <div style="font-size: 11.5px; color: var(--ink-soft); font-weight: 600">{{ t.date }}</div>
-                  <div class="hand" style="font-size: 15px; color: var(--ink); margin-top: 3px">{{ t.note }}</div>
+            <div class="bkm-book-wrap">
+              <img :src="iconBook" class="bkm-book-open" alt="부적북" />
+              <button class="bkm-close hand" @click="showBook = false">✕</button>
+
+              <!-- 이전 페이지 -->
+              <button v-if="currentSpread > 0" class="bkm-nav bkm-nav-prev hand" @click.stop="prevSpread">‹</button>
+              <!-- 다음 페이지 -->
+              <button v-if="currentSpread < totalSpreads - 1" class="bkm-nav bkm-nav-next hand" @click.stop="nextSpread">›</button>
+
+              <!-- 왼쪽 페이지 -->
+              <div class="bkm-page-overlay bkm-page-left">
+                <div :class="['bkm-dashed-box', { 'bkm-dashed-box--empty': !leftCard?.image }]">
+                  <img v-if="leftCard?.image" :src="leftCard.image" class="bkm-lucky-img" alt="부적" />
                 </div>
+                <div v-if="leftCard" class="bkm-card-info">
+                  <div class="hand" style="font-size:18px; font-weight:700" :style="{ color: leftCard.accent }">{{ leftCard.from }}</div>
+                  <div style="font-size:13px; color:var(--ink-soft); font-weight:600">{{ leftCard.date }}</div>
+                  <div class="hand" style="font-size:15px; color:var(--ink); margin-top:2px">{{ leftCard.note }}</div>
+                </div>
+                <div class="bkm-page-num hand">{{ currentSpread * 2 + 1 }}</div>
               </div>
-              <div style="position: absolute; bottom: 12px; right: 16px; opacity: .35"><Doodles type="heart" :size="22" color="#e2553e" /></div>
+
+              <!-- 오른쪽 페이지 -->
+              <div class="bkm-page-overlay bkm-page-right">
+                <div :class="['bkm-dashed-box', { 'bkm-dashed-box--empty': !rightCard?.image }]">
+                  <img v-if="rightCard?.image" :src="rightCard.image" class="bkm-lucky-img" alt="부적" />
+                </div>
+                <div v-if="rightCard" class="bkm-card-info">
+                  <div class="hand" style="font-size:18px; font-weight:700" :style="{ color: rightCard.accent }">{{ rightCard.from }}</div>
+                  <div style="font-size:13px; color:var(--ink-soft); font-weight:600">{{ rightCard.date }}</div>
+                  <div class="hand" style="font-size:15px; color:var(--ink); margin-top:2px">{{ rightCard.note }}</div>
+                </div>
+                <div class="bkm-page-num hand">{{ currentSpread * 2 + 2 }}</div>
+              </div>
             </div>
           </div>
         </div>
@@ -683,6 +787,55 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
               <div style="display: flex; gap: 10px">
                 <div style="flex: 1"><SketchButton full fill="var(--card)" filter="wobA" @click="deleteTarget = null">취소</SketchButton></div>
                 <div style="flex: 1"><SketchButton full fill="#e2553e" color="#fff" stroke="#3f372c" filter="wobB" :disabled="deleting" @click="confirmDelete">{{ deleting ? '처리 중…' : '친구 끊기' }}</SketchButton></div>
+              </div>
+            </div>
+          </SketchBox>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- 프로필 수정 모달 -->
+    <Teleport to="body">
+      <div v-if="editing" class="modal-bg" @click="cancelEdit">
+        <div style="width: 100%; max-width: 440px; animation: popIn .3s cubic-bezier(.2,.8,.3,1.2) both" @click.stop>
+          <SketchBox fill="var(--card)" :radius="24" filter="wobC" :sw="3">
+            <div style="padding: 28px 26px 24px">
+              <p class="hand" style="font-size: 24px; margin: 0 0 20px">프로필 수정</p>
+              <div class="prof-form">
+                <label class="pf-field">
+                  <span class="pf-label hand">상태 메시지</span>
+                  <textarea v-model="form.statusMessage" class="pf-input" rows="2" maxlength="100" placeholder="지금 기분이나 한마디를 적어보세요" />
+                  <span class="pf-count" :class="{ over: !statusOk }">{{ form.statusMessage.length }}/100</span>
+                </label>
+                <div style="display: flex; gap: 14px">
+                  <label class="pf-field" style="flex: 1">
+                    <span class="pf-label hand">테마 색</span>
+                    <span class="pf-color">
+                      <input type="color" v-model="form.themeColor" class="pf-swatch" />
+                      <input v-model="form.themeColor" class="pf-input pf-hex" placeholder="#RRGGBB" />
+                    </span>
+                    <span v-if="!themeOk" class="pf-hint">#RGB 또는 #RRGGBB 형식</span>
+                  </label>
+                  <label class="pf-field" style="flex: 1">
+                    <span class="pf-label hand">강조 색</span>
+                    <span class="pf-color">
+                      <input type="color" v-model="form.accentColor" class="pf-swatch" />
+                      <input v-model="form.accentColor" class="pf-input pf-hex" placeholder="#RRGGBB" />
+                    </span>
+                    <span v-if="!accentOk" class="pf-hint">#RGB 또는 #RRGGBB 형식</span>
+                  </label>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 6px">
+                  <div style="flex: 1"><SketchButton full fill="var(--card)" filter="wobA" @click="cancelEdit">취소</SketchButton></div>
+                  <div style="flex: 1.4">
+                    <SketchButton full filter="wobB"
+                      :fill="formValid && !saving ? '#5aa860' : '#e8d8b8'"
+                      :color="formValid && !saving ? '#fff' : '#a59a84'"
+                      :disabled="!formValid || saving"
+                      @click="saveProfile"
+                    >{{ saving ? '저장 중…' : '저장하기' }}</SketchButton>
+                  </div>
+                </div>
               </div>
             </div>
           </SketchBox>
@@ -720,6 +873,38 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
   background: #fff7e6; border: 2px dashed #e8c98c; border-radius: 14px;
   padding: 10px 14px; margin-bottom: 14px;
 }
+.prof-edit {
+  border: 2px solid #7a64bf; background: #fff; border-radius: 10px;
+  padding: 5px 14px; font-size: 15px; color: #7a64bf; cursor: pointer; flex-shrink: 0;
+}
+.prof-edit:hover { background: #f1edff; }
+.prof-form {
+  margin-top: 14px; padding-top: 14px; border-top: 2px dashed var(--line);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.pf-field { display: block; position: relative; }
+.pf-label { display: block; font-size: 15px; color: var(--ink-soft); margin: 0 0 5px 2px; }
+.pf-input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 15px;
+  border: 2.2px solid var(--line); border-radius: 12px; background: var(--paper);
+  color: var(--ink); outline: none; font-family: var(--body); font-weight: 500; resize: none;
+}
+.pf-input:focus { border-color: #e8763c; background: #fffdf7; }
+.pf-count { position: absolute; right: 6px; bottom: 8px; font-size: 11.5px; color: #b8a98c; font-weight: 600; }
+.pf-count.over { color: #e2553e; }
+.pf-color { display: flex; align-items: center; gap: 8px; }
+.pf-swatch {
+  width: 40px; height: 40px; flex-shrink: 0; padding: 0; border: 2.2px solid var(--line);
+  border-radius: 10px; background: none; cursor: pointer;
+}
+.pf-hex { text-transform: lowercase; }
+.pf-hint { display: block; font-size: 12px; color: #e2553e; font-weight: 600; margin: 4px 0 0 2px; }
+.prof-copy {
+  flex-shrink: 0; border: 2px solid #3f372c; background: #fff; border-radius: 10px;
+  padding: 6px 14px; font-size: 15px; cursor: pointer; color: #3f372c;
+}
+.prof-copy:disabled { opacity: .5; cursor: default; }
+.prof-copy:hover:not(:disabled) { background: #fff3d6; }
 .mycode-copy {
   flex-shrink: 0; border: 2px solid #3f372c; background: #fff; border-radius: 10px;
   padding: 6px 14px; font-size: 15px; cursor: pointer; color: #3f372c;
@@ -729,13 +914,12 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
 
 /* 친구 끊기 버튼 (카드 좌상단) */
 .fr-remove {
-  position: absolute; top: 6px; left: 8px; z-index: 5;
+  position: absolute; top: 10px; right: 14px; left: auto; z-index: 5;
   width: 22px; height: 22px; border: none; background: none; cursor: pointer;
   font-size: 14px; color: #c9b8a8; line-height: 1; border-radius: 50%;
-  opacity: 0; transition: opacity .15s, color .15s, background .15s;
+  opacity: 1; transition: color .15s, background .15s;
 }
 .fr-remove:hover { color: #e2553e; background: #fadfd9; }
-.friends-grid > :hover .fr-remove { opacity: 1; }
 
 /* 받은 요청 행 */
 .req-row {
@@ -759,6 +943,30 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
 .bk-btn:hover { transform: translateY(-2px); }
 .bk-btn:active { transform: translateY(0) scale(.97); }
 .bk-btn-book { position: relative; line-height: 0 }
+
+/* 부적북 이미지 버튼 */
+.bk-book-img-btn.bk-book-abs {
+  position: absolute; top: 0; right: 0; z-index: 2;
+}
+.bk-book-img-btn {
+  all: unset; cursor: pointer; position: relative; display: inline-flex;
+  align-items: center; justify-content: center;
+  transition: transform .15s;
+}
+.bk-book-img-btn:hover { transform: translateY(-2px) scale(1.04); }
+.bk-book-img-btn:active { transform: scale(.97); }
+.bk-book-img { display: block; width: 110px; height: 110px; object-fit: contain; }
+.bk-tooltip {
+  position: absolute; bottom: calc(100% - 2px); left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap; font-size: 13px; color: var(--ink);
+  background: #fff3d6; padding: 3px 10px; border-radius: 12px;
+  border: 2px solid #3f372c; pointer-events: none;
+  opacity: 0; transition: opacity .2s, transform .2s cubic-bezier(.2,.8,.3,1.4); z-index: 20;
+}
+.bk-book-img-btn:hover .bk-tooltip {
+  opacity: 1; transform: translateX(-50%) translateY(-2px);
+}
 .bk-btn-charm {
   position: absolute; top: -7px; right: -6px; line-height: 0;
   transform: rotate(10deg);
@@ -773,42 +981,104 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
   border: 1.5px solid var(--card); display: inline-flex; align-items: center; justify-content: center;
 }
 
-/* 부적북 모달 — 펼쳐지는 책 */
-.bkm-wrap { position: relative; width: 100%; max-width: 940px; perspective: 1600px }
-.bkm {
-  display: grid; grid-template-columns: 1fr 1fr; min-height: 540px;
-  filter: drop-shadow(0 16px 30px rgba(40,34,26,.3));
+/* 부적북 모달 */
+.bkm-wrap {
+  position: relative; width: 98vw; max-width: 1100px;
 }
-.bkm-head {
-  display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
+.bkm-book-stage {
+  animation: bkBookOpen .5s cubic-bezier(.2,.8,.3,1.2) both;
 }
-.bkm-page {
-  position: relative; padding: 28px 26px 32px; box-sizing: border-box;
-  background:
-    repeating-linear-gradient(to bottom, transparent, transparent 25px, rgba(180,160,120,0.14) 25px, rgba(180,160,120,0.14) 26px),
-    #fffaf0;
-  border: 2.8px solid #3f372c;
+.bkm-book-open {
+  width: 100%; height: auto; display: block; object-fit: contain;
 }
-.bkm-left {
-  border-radius: 16px 4px 4px 16px; border-right-width: 1.4px;
-  transform-origin: right center;
-  animation: bkOpenL .55s cubic-bezier(.2,.75,.3,1.1) both;
-  background:
-    repeating-linear-gradient(to bottom, transparent, transparent 25px, rgba(180,160,120,0.14) 25px, rgba(180,160,120,0.14) 26px),
-    #fdf6e9;
+.bkm-close {
+  position: absolute; top: 6%; right: 2%;
+  background: rgba(255,250,240,0.88); border: 2px solid #3f372c;
+  border-radius: 50%; width: 32px; height: 32px;
+  font-size: 15px; color: var(--ink); cursor: pointer; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 2px 2px 0 rgba(63,55,44,0.15);
 }
-.bkm-right {
-  border-radius: 4px 16px 16px 4px; border-left-width: 1.4px;
-  transform-origin: left center;
-  animation: bkOpenR .55s cubic-bezier(.2,.75,.3,1.1) both;
+.bkm-book-label-wrap {
+  text-align: center; margin-bottom: 4px; width: 100%;
 }
-@keyframes bkOpenL {
-  0% { transform: rotateY(70deg); opacity: 0 }
-  100% { transform: rotateY(0); opacity: 1 }
+.bkm-book-label {
+  display: inline-block; text-align: center;
+  background: rgba(255,250,240,0.92);
+  border: 2.5px solid #3f372c; border-radius: 20px;
+  padding: 10px 32px;
+  box-shadow: 3px 3px 0 rgba(63,55,44,0.15);
 }
-@keyframes bkOpenR {
-  0% { transform: rotateY(-70deg); opacity: 0 }
-  100% { transform: rotateY(0); opacity: 1 }
+@keyframes bkBookOpen {
+  0%   { opacity: 0; transform: scale(.7) rotateX(20deg); }
+  60%  { opacity: 1; }
+  100% { opacity: 1; transform: scale(1) rotateX(0); }
+}
+
+/* 책 래퍼 — 이미지 위에 오버레이 */
+.bkm-book-wrap { position: relative; display: block; width: 100%; }
+
+/* 닫기 */
+.bkm-close {
+  position: absolute; top: 6%; right: 2%; z-index: 10;
+  background: rgba(255,250,240,0.88); border: 2px solid #3f372c;
+  border-radius: 50%; width: 32px; height: 32px;
+  font-size: 15px; color: var(--ink); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 2px 2px 0 rgba(63,55,44,0.15);
+}
+
+/* 페이지 이동 화살표 */
+.bkm-nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  background: none; border: none;
+  font-size: 48px; color: var(--ink); cursor: pointer; z-index: 10;
+  line-height: 1; transition: opacity .15s;
+}
+.bkm-nav:disabled { opacity: .3; cursor: default; }
+.bkm-nav-prev { left: 16%; }
+.bkm-nav-next { right: 16%; }
+
+/* 페이지 오버레이 (책 위 절대 위치) */
+.bkm-page-overlay {
+  position: absolute; top: 9%; bottom: 10%;
+  display: flex; flex-direction: column; align-items: center;
+  padding-top: 60px; box-sizing: border-box;
+}
+.bkm-page-left  { left: 14%; right: 52%; }
+.bkm-page-right { left: 52%; right: 14%; }
+
+/* 점선 직사각형 — 부적만 채움 */
+.bkm-dashed-box {
+  width: 50%; aspect-ratio: 3/4;
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  box-sizing: border-box; flex-shrink: 0;
+}
+.bkm-dashed-box--empty {
+  border: 2px dashed #b8a98c;
+}
+.bkm-lucky-img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+}
+.bkm-dashed-box :deep(svg) {
+  width: 88% !important; height: 88% !important;
+}
+.bkm-page-left .bkm-dashed-box  { margin-left: 10px; }
+.bkm-page-right .bkm-dashed-box { margin-left: -10px; }
+
+/* 부적 하단 정보 */
+.bkm-card-info {
+  display: flex; flex-direction: column; align-items: center;
+  text-align: center; gap: 1px; margin-top: 8px;
+}
+.bkm-page-left .bkm-card-info  { margin-left: 10px; }
+.bkm-page-right .bkm-card-info { margin-left: -10px; }
+
+/* 페이지 번호 — 오버레이 하단 중앙 고정 */
+.bkm-page-num {
+  position: absolute; bottom: 14%; left: 50%; transform: translateX(-50%);
+  font-size: 18px; color: #9a8a72; letter-spacing: 0.06em; white-space: nowrap;
 }
 
 /* 부적 슬롯 */
@@ -828,9 +1098,7 @@ const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
 }
 
 @media (max-width: 600px) {
-  .bkm { grid-template-columns: 1fr; }
-  .bkm-left { display: none; }
-  .bkm-right { border-radius: 16px; }
+  .bkm-wrap { max-width: 96vw; }
 }
 
 /* 부적 모달 — 찢어낸 노트 한 장 */

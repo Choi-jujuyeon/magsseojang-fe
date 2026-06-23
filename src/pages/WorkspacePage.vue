@@ -102,22 +102,16 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
 </script>
 
 <template>
-  <div class="screen-anim" style="position: relative; display: flex; flex-direction: column; min-height: calc(100vh - 130px)">
+  <div class="screen-anim" style="position: relative; display: flex; flex-direction: column; height: calc(100vh - 226px); overflow: hidden">
     <ScatterBg :items="SCATTER" full-width />
 
-    <div style="position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; max-width: 720px; width: 100%; margin: 0 auto">
-      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px; padding-top: 4px">
-        <Doodles type="pencil" :size="28" color="#e8763c" />
-        <h1 class="hand" style="font-size: clamp(28px, 3vw, 38px); margin: 0; white-space: nowrap">새로 쓰기</h1>
-        <div style="flex: 1" />
-        <SketchButton v-if="phase === 'result'" fill="#e8763c" stroke="#3f372c" color="#fff" :radius="14" :sw="2.2" filter="wobB" @click="emit('end'); phase = 'input'; popNode = null">대화 종료하기</SketchButton>
+    <div style="position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%">
+      <div style="margin-bottom: 18px; padding-top: 4px; flex-shrink: 0">
+        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; white-space: nowrap">새로 쓰기</h1>
       </div>
-      <p style="font-size: 14.5px; color: var(--ink-soft); font-weight: 500; margin: 0 0 18px">
-        아래에 엉킨 생각을 던지면, 위에 사고 흐름이 펼쳐져요.
-      </p>
 
       <!-- 결과 영역 -->
-      <div style="flex: 1 1 auto; min-height: calc(40vh - 80px); display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
+      <div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
         <!-- 대기 (실선 박스) -->
         <div v-if="phase === 'input' || phase === 'questions'" style="position: relative; border-radius: 22px; min-height: 260px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px">
           <div style="position: absolute; inset: 0; border: 2.5px solid var(--line); border-radius: 22px; background: #fffaf055; filter: url(#wobC)" />
@@ -253,9 +247,9 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
             <div style="display: flex; justify-content: flex-end; margin-top: 16px">
               <SketchButton fill="#e8763c" stroke="#3f372c" color="#fff" :radius="14" :sw="2.2" filter="wobB" @click="emit('end'); phase = 'input'; popNode = null">대화 종료하기</SketchButton>
             </div>
-          </div>
+          </div><!-- 결과 전체 박스 닫힘 -->
 
-          <!-- 흐름 이어가기 채팅 -->
+          <!-- 흐름 이어가기 채팅 (박스 밖) -->
           <ResultChat :guest="guest" />
         </div>
       </div>
