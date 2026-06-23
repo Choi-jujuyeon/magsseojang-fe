@@ -7,6 +7,15 @@ import ActionIcon from '../components/ActionIcon.vue'
 import MiniCard from '../components/MiniCard.vue'
 import ScatterBg from '../components/ScatterBg.vue'
 import { ACTIONS } from '../data/demo.js'
+import charSadness from '../assets/MSJ-character/sadness.png'
+import charJoy from '../assets/MSJ-character/joy.png'
+import charAnger from '../assets/MSJ-character/anger.png'
+import charFear from '../assets/MSJ-character/fear.png'
+import charDisgust from '../assets/MSJ-character/dusgust.png'
+import charSurprised from '../assets/MSJ-character/suprised.png'
+
+const mood = ref('sadness')
+const moodChar = { sadness: charSadness, joy: charJoy, anger: charAnger, fear: charFear, disgust: charDisgust, surprised: charSurprised }
 import iconSun from '../assets/MSJ-icon/sun.png'
 import iconCloud from '../assets/MSJ-icon/cloud.png'
 import iconStar from '../assets/MSJ-icon/stars.png'
@@ -77,11 +86,7 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
         <div style="font-size: 14px; color: var(--ink-soft); margin-bottom: 12px; padding-left: 2px; line-height: 1.5; font-weight: 500">오늘 기분이 어때요?</div>
         <SketchBox fill="var(--card)" :radius="20" filter="wobB" :sw="2.4" style="flex: 1; display: flex; flex-direction: column; overflow: hidden">
           <div style="height: 100%; display: flex; align-items: center; justify-content: center; padding: 18px 14px">
-            <div style="position: relative">
-              <Doodles type="blob" :size="140" />
-              <div style="position: absolute; top: -8px; right: -14px"><Doodles type="sparkle" :size="22" color="#f0b429" /></div>
-              <div style="position: absolute; bottom: 2px; left: -16px"><Doodles type="heart" :size="18" /></div>
-            </div>
+            <img :src="moodChar[mood]" width="140" height="140" style="display:block;object-fit:contain" />
           </div>
         </SketchBox>
       </div>
