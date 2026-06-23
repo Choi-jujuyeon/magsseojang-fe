@@ -1,82 +1,129 @@
 <script setup>
 // 내 기록 — 오늘의 기분 + 이만큼만 해볼까요(체크 토글) + 내 낙서장
-import { ref, computed } from 'vue'
-import SketchBox from '../components/SketchBox.vue'
-import Doodles from '../components/Doodles.vue'
-import ActionIcon from '../components/ActionIcon.vue'
-import MiniCard from '../components/MiniCard.vue'
-import ScatterBg from '../components/ScatterBg.vue'
-import { ACTIONS } from '../data/demo.js'
-import charSadness from '../assets/MSJ-character/sadness.png'
-import charJoy from '../assets/MSJ-character/joy.png'
-import charAnger from '../assets/MSJ-character/anger.png'
-import charFear from '../assets/MSJ-character/fear.png'
-import charDisgust from '../assets/MSJ-character/dusgust.png'
-import charSurprised from '../assets/MSJ-character/suprised.png'
+import { fetchFlows } from "../api/flow";
+import { ref, computed, onMounted } from "vue";
+import SketchBox from "../components/SketchBox.vue";
+import Doodles from "../components/Doodles.vue";
+import ActionIcon from "../components/ActionIcon.vue";
+import MiniCard from "../components/MiniCard.vue";
+import ScatterBg from "../components/ScatterBg.vue";
+import { ACTIONS } from "../data/demo.js";
+import charSadness from "../assets/MSJ-character/sadness.png";
+import charJoy from "../assets/MSJ-character/joy.png";
+import charAnger from "../assets/MSJ-character/anger.png";
+import charFear from "../assets/MSJ-character/fear.png";
+import charDisgust from "../assets/MSJ-character/dusgust.png";
+import charSurprised from "../assets/MSJ-character/suprised.png";
 
-const mood = ref('sadness')
-const moodChar = { sadness: charSadness, joy: charJoy, anger: charAnger, fear: charFear, disgust: charDisgust, surprised: charSurprised }
-import iconSun from '../assets/MSJ-icon/sun.png'
-import iconCloud from '../assets/MSJ-icon/cloud.png'
-import iconStar from '../assets/MSJ-icon/stars.png'
-import iconHeart from '../assets/MSJ-icon/heart.png'
-import iconCrown from '../assets/MSJ-icon/crown.png'
-import iconFlower from '../assets/MSJ-icon/flower.png'
-import iconSparkle from '../assets/MSJ-icon/sparkle.png'
-import iconCat from '../assets/MSJ-icon/cat.png'
-import iconButterfly from '../assets/MSJ-icon/butterfly.png'
-import iconRainbow from '../assets/MSJ-icon/rainbow.png'
-import iconCandy from '../assets/MSJ-icon/candy.png'
-import iconMusic from '../assets/MSJ-icon/music.png'
-import iconWatermelon from '../assets/MSJ-icon/watermelon.png'
+const mood = ref("sadness");
+const moodChar = { sadness: charSadness, joy: charJoy, anger: charAnger, fear: charFear, disgust: charDisgust, surprised: charSurprised };
+import iconSun from "../assets/MSJ-icon/sun.png";
+import iconCloud from "../assets/MSJ-icon/cloud.png";
+import iconStar from "../assets/MSJ-icon/stars.png";
+import iconHeart from "../assets/MSJ-icon/heart.png";
+import iconCrown from "../assets/MSJ-icon/crown.png";
+import iconFlower from "../assets/MSJ-icon/flower.png";
+import iconSparkle from "../assets/MSJ-icon/sparkle.png";
+import iconCat from "../assets/MSJ-icon/cat.png";
+import iconButterfly from "../assets/MSJ-icon/butterfly.png";
+import iconRainbow from "../assets/MSJ-icon/rainbow.png";
+import iconCandy from "../assets/MSJ-icon/candy.png";
+import iconMusic from "../assets/MSJ-icon/music.png";
+import iconWatermelon from "../assets/MSJ-icon/watermelon.png";
 
 const SCATTER = [
-  { src: iconButterfly,  size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
-  { src: iconCrown,      size: 84,  x: '42%', y: '2%',  rot: 5,   op: 0.8  },
-  { src: iconRainbow,    size: 164, x: '60%', y: '2%',  rot: 0,   op: 0.85 },
-  { src: iconCat,        size: 94,  x: '80%', y: '8%',  rot: 12,  op: 0.85 },
-  { src: iconCandy,      size: 78,  x: '10%', y: '18%', rot: -10, op: 0.8  },
-  { src: iconWatermelon, size: 92,  x: '72%', y: '16%', rot: -6,  op: 0.8  },
-  { src: iconStar,       size: 70,  x: '30%', y: '22%', rot: 0,   op: 0.75 },
-  { src: iconFlower,     size: 90,  x: '86%', y: '38%', rot: 6,   op: 0.8  },
-  { src: iconSun,        size: 84,  x: '4%',  y: '42%', rot: 5,   op: 0.75 },
-  { src: iconHeart,      size: 80,  x: '55%', y: '44%', rot: -14, op: 0.8  },
-  { src: iconSparkle,    size: 106, x: '74%', y: '58%', rot: 8,   op: 0.8  },
-  { src: iconMusic,      size: 134, x: '12%', y: '62%', rot: -4,  op: 0.8  },
-  { src: iconCandy,      size: 90,  x: '88%', y: '68%', rot: -8,  op: 0.8  },
-  { src: iconButterfly,  size: 80,  x: '45%', y: '76%', rot: 10,  op: 0.75 },
-  { src: iconCrown,      size: 72,  x: '6%',  y: '82%', rot: -8,  op: 0.75 },
-  { src: iconRainbow,    size: 66,  x: '78%', y: '84%', rot: 12,  op: 0.75 },
-  { src: iconWatermelon, size: 110, x: '28%', y: '90%', rot: 0,   op: 0.7  },
-]
+  { src: iconButterfly, size: 124, x: "5%", y: "3%", rot: -8, op: 0.9 },
+  { src: iconCrown, size: 84, x: "42%", y: "2%", rot: 5, op: 0.8 },
+  { src: iconRainbow, size: 164, x: "60%", y: "2%", rot: 0, op: 0.85 },
+  { src: iconCat, size: 94, x: "80%", y: "8%", rot: 12, op: 0.85 },
+  { src: iconCandy, size: 78, x: "10%", y: "18%", rot: -10, op: 0.8 },
+  { src: iconWatermelon, size: 92, x: "72%", y: "16%", rot: -6, op: 0.8 },
+  { src: iconStar, size: 70, x: "30%", y: "22%", rot: 0, op: 0.75 },
+  { src: iconFlower, size: 90, x: "86%", y: "38%", rot: 6, op: 0.8 },
+  { src: iconSun, size: 84, x: "4%", y: "42%", rot: 5, op: 0.75 },
+  { src: iconHeart, size: 80, x: "55%", y: "44%", rot: -14, op: 0.8 },
+  { src: iconSparkle, size: 106, x: "74%", y: "58%", rot: 8, op: 0.8 },
+  { src: iconMusic, size: 134, x: "12%", y: "62%", rot: -4, op: 0.8 },
+  { src: iconCandy, size: 90, x: "88%", y: "68%", rot: -8, op: 0.8 },
+  { src: iconButterfly, size: 80, x: "45%", y: "76%", rot: 10, op: 0.75 },
+  { src: iconCrown, size: 72, x: "6%", y: "82%", rot: -8, op: 0.75 },
+  { src: iconRainbow, size: 66, x: "78%", y: "84%", rot: 12, op: 0.75 },
+  { src: iconWatermelon, size: 110, x: "28%", y: "90%", rot: 0, op: 0.7 },
+];
 
 const props = defineProps({
   cards: { type: Array, default: () => [] },
-})
-const emit = defineEmits(['openCard'])
+});
+const emit = defineEmits(["openCard"]);
 
-const tab = ref('all')
-const list = computed(() => tab.value === 'book' ? props.cards.filter(c => c.bookmarked) : props.cards)
+const tab = ref("all");
+function formatDate(value) {
+  if (!value) return "";
+  return value.slice(0, 10).replaceAll("-", ".");
+}
 
+function toCard(flow) {
+  return {
+    id: flow.id,
+    flowId: flow.id,
+    date: formatDate(flow.createdAt),
+    tags: ["#기록"],
+    oneLine: flow.title || "제목 없는 기록",
+    remember: flow.summary || "요약이 없는 기록이에요.",
+    mood: "interpretation",
+    bookmarked: flow.bookmarked ?? false,
+  };
+}
+async function loadFlows() {
+  loading.value = true;
+  errorMessage.value = "";
+
+  try {
+    const { data } = await fetchFlows({
+      page: 0,
+      size: 20,
+      bookmarked: tab.value === "book" ? true : null,
+    });
+
+    flowCards.value = (data.items ?? []).map(toCard);
+  } catch (error) {
+    console.error(error);
+    errorMessage.value = "기록 목록을 불러오지 못했어요. 로그인 상태와 백엔드 서버를 확인해 주세요.";
+    flowCards.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(loadFlows);
+const list = computed(() => flowCards.value);
 /* 액션 체크 토글 — localStorage 유지, 완료 항목 맨 아래로 */
-const checkKey = (a) => 'mssj-check-' + a.title.substring(0, 30)
-const checked = ref(ACTIONS.map(a => localStorage.getItem(checkKey(a)) === '1'))
+const checkKey = (a) => "mssj-check-" + a.title.substring(0, 30);
+const checked = ref(ACTIONS.map((a) => localStorage.getItem(checkKey(a)) === "1"));
 
 function toggle(i) {
-  checked.value[i] = !checked.value[i]
-  localStorage.setItem(checkKey(ACTIONS[i]), checked.value[i] ? '1' : '0')
+  checked.value[i] = !checked.value[i];
+  localStorage.setItem(checkKey(ACTIONS[i]), checked.value[i] ? "1" : "0");
 }
 
 const sortedActions = computed(() => {
-  const items = ACTIONS.map((a, i) => ({ ...a, i }))
-  return [...items.filter(x => !checked.value[x.i]), ...items.filter(x => checked.value[x.i])]
-})
+  const items = ACTIONS.map((a, i) => ({ ...a, i }));
+  return [...items.filter((x) => !checked.value[x.i]), ...items.filter((x) => checked.value[x.i])];
+});
 
-const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
+const ACT_FILTERS = ["wobA", "wobB", "wobC"];
+
+const flowCards = ref([]);
+const loading = ref(false);
+const errorMessage = ref("");
+
+function changeTab(nextTab) {
+  tab.value = nextTab;
+  loadFlows();
+}
 </script>
 
 <template>
-  <div class="screen-anim" style="position: relative; min-height: calc(100vh - 130px);">
+  <div class="screen-anim" style="position: relative; min-height: calc(100vh - 130px)">
     <ScatterBg :items="SCATTER" full-width />
     <!-- 상단: 오늘의 기분 (30%) + 이만큼만 해볼까요 (70%) -->
     <div class="rec-top" style="margin-bottom: 28px; display: flex; gap: 16px; align-items: stretch; position: relative; z-index: 1">
@@ -86,7 +133,7 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
         <div style="font-size: 14px; color: var(--ink-soft); margin-bottom: 12px; padding-left: 2px; line-height: 1.5; font-weight: 500">오늘 기분이 어때요?</div>
         <SketchBox fill="var(--card)" :radius="20" filter="wobB" :sw="2.4" style="flex: 1; display: flex; flex-direction: column; overflow: hidden">
           <div style="height: 100%; display: flex; align-items: center; justify-content: center; padding: 18px 14px">
-            <img :src="moodChar[mood]" width="140" height="140" style="display:block;object-fit:contain" />
+            <img :src="moodChar[mood]" width="140" height="140" style="display: block; object-fit: contain" />
           </div>
         </SketchBox>
       </div>
@@ -98,14 +145,17 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
           <h2 class="hand" style="font-size: 26px; margin: 0">이만큼만 해볼까요?</h2>
         </div>
         <p style="font-size: 14px; color: var(--ink-soft); font-weight: 600; margin: 0 0 14px">
-          머리가 복잡할수록 작게. <b style="color: #5aa860">딱 하나만</b> 골라도 충분해요.
+          머리가 복잡할수록 작게.
+          <b style="color: #5aa860">딱 하나만</b>
+          골라도 충분해요.
         </p>
         <div style="display: flex; flex-direction: column; gap: 12px">
           <button
-            v-for="a in sortedActions" :key="a.i"
+            v-for="a in sortedActions"
+            :key="a.i"
             class="tap act-check"
             :data-checked="checked[a.i] ? '1' : '0'"
-            style="all: unset; cursor: pointer; display: block; width: 100%; transition: opacity .12s"
+            style="all: unset; cursor: pointer; display: block; width: 100%; transition: opacity 0.12s"
             @click="toggle(a.i)"
           >
             <SketchBox fill="var(--card)" :radius="16" :filter="ACT_FILTERS[a.i]" :sw="2.4">
@@ -122,7 +172,9 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
                   <p style="font-size: 12.5px; color: var(--ink-soft); margin: 3px 0 0; line-height: 1.5; font-weight: 500">{{ a.desc }}</p>
                 </div>
                 <span class="mssj-check-icon" :class="{ checked: checked[a.i] }">
-                  <svg v-if="checked[a.i]" width="14" height="14" viewBox="0 0 14 14"><polyline points="2,7 6,11 12,3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  <svg v-if="checked[a.i]" width="14" height="14" viewBox="0 0 14 14">
+                    <polyline points="2,7 6,11 12,3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
                 </span>
               </div>
             </SketchBox>
@@ -134,12 +186,17 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
     <!-- 내 낙서장 -->
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: relative; z-index: 1">
       <h1 class="hand" style="font-size: clamp(30px, 3.4vw, 40px); margin: 0">내 낙서장</h1>
-      <span style="font-size: 14px; color: var(--ink-soft); font-weight: 600">· 모두 {{ cards.length }}장</span>
+      <span style="font-size: 14px; color: var(--ink-soft); font-weight: 600">· {{ tab === "book" ? "북마크" : "모두" }} {{ flowCards.length }}장</span>
       <div style="margin-left: auto; display: flex; gap: 8px">
         <button
-          v-for="[k, lb] in [['all', '전체'], ['book', '북마크']]" :key="k"
-          class="tap" style="border: none; background: none; cursor: pointer; padding: 0"
-          @click="tab = k"
+          v-for="[k, lb] in [
+            ['all', '전체'],
+            ['book', '북마크'],
+          ]"
+          :key="k"
+          class="tap"
+          style="border: none; background: none; cursor: pointer; padding: 0"
+          @click="changeTab(k)"
         >
           <SketchBox :fill="tab === k ? '#7a64bf' : 'var(--card)'" :radius="13" filter="wobA" :sw="2.2">
             <div class="hand" :style="{ padding: '7px 18px', fontSize: '17px', color: tab === k ? '#fff' : 'var(--ink-soft)' }">{{ lb }}</div>
@@ -147,14 +204,12 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
         </button>
       </div>
     </div>
+    <div v-if="loading" style="text-align: center; padding: 48px 0; color: var(--ink-soft); font-weight: 700">기록을 불러오는 중이에요...</div>
 
-    <div v-if="list.length" class="cards-grid" style="margin-top: 22px">
-      <MiniCard
-        v-for="(c, i) in list" :key="i"
-        :card="c" clickable
-        @click="emit('openCard', c)"
-      />
+    <div v-else-if="errorMessage" style="text-align: center; padding: 48px 0; color: #e2553e; font-weight: 700">
+      {{ errorMessage }}
     </div>
+    <div v-else-if="list.length" class="cards-grid" style="margin-top: 22px"><MiniCard v-for="(c, i) in list" :key="i" :card="c" clickable @click="emit('openCard', c)" /></div>
     <div v-else style="text-align: center; padding: 70px 0; opacity: 0.85">
       <Doodles type="heart" :size="52" color="#d8c9a6" />
       <p style="font-size: 16px; color: var(--ink-soft); margin-top: 12px; font-weight: 600">아직 북마크한 카드가 없어요.</p>
@@ -164,7 +219,11 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
 
 <style scoped>
 @media (max-width: 800px) {
-  .rec-top { flex-direction: column !important; }
-  .rec-top > div:first-child { flex: none !important; }
+  .rec-top {
+    flex-direction: column !important;
+  }
+  .rec-top > div:first-child {
+    flex: none !important;
+  }
 }
 </style>
