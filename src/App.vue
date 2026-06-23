@@ -1,7 +1,7 @@
 <script setup>
 // 앱 라우터 — splash → login → (oauth → onboard) → 웹 앱 셸
 import { ref, onMounted, onUnmounted } from "vue";
-import { updateFlow } from "./api/flow";
+import { fetchFlowDetail, updateFlow } from "./api/flow";
 import WobbleDefs from "./components/WobbleDefs.vue";
 import AppShell from "./components/AppShell.vue";
 import ToastMsg from "./components/ToastMsg.vue";
@@ -34,7 +34,8 @@ const signupEmail = ref(""); // 가입 완료 후 로그인 페이지에 프리�
 const cards = ref([...PAST_CARDS]);
 const toast = ref(null);
 const openCard = ref(null);
-const detailOpen = ref(false); // 상세보기 리포트
+const detailOpen = ref(false);
+const detailFlow = ref(null);
 const prefillText = ref(""); // 사이드바 빠른 던지기 → 워크스페이스
 
 // 받은 부적 (데모: 채린이 보낸 부적이 도착해 있음)
@@ -99,7 +100,25 @@ function showToast(m) {
     toast.value = null;
   }, 1800);
 }
+async function openFlowDetail(card) {
+  const flowId = card?.flowId ?? card?.id;
 
+  if (!flowId) {
+    showToast("기록 ID를 찾지 못했어요.");
+    return;
+  }
+
+  try {
+    const { data } = await fetchFlowDetail(flowId);
+
+    detailFlow.value = data;
+    openCard.value = null;
+    detailOpen.value = true;
+  } catch (error) {
+    console.error(error);
+    showToast("상세 기록을 불러오지 못했어요.");
+  }
+}
 function login() {
   guest.value = false;
   screen.value = "oauth";
@@ -181,6 +200,23 @@ async function handleCardBookmark(card) {
     showToast("북마크 저장에 실패했어요.");
   }
 }
+async function handleDetailBookmark(nextFlow) {
+  if (!detailFlow.value?.id) return;
+
+  const previousBookmarked = detailFlow.value.bookmarked ?? false;
+
+  detailFlow.value.bookmarked = nextFlow.bookmarked;
+
+  try {
+    await updateFlow(detailFlow.value.id, {
+      bookmarked: nextFlow.bookmarked,
+    });
+  } catch (error) {
+    console.error(error);
+    detailFlow.value.bookmarked = previousBookmarked;
+    showToast("북마크 저장에 실패했어요.");
+  }
+}
 </script>
 
 <template>
@@ -233,32 +269,16 @@ async function handleCardBookmark(card) {
       <SettingsPage v-else-if="route === 'settings'" :guest="guest" @logout="logout" />
     </AppShell>
 
-    <CardModal
-      v-if="openCard"
-      :card="openCard"
-      @close="openCard = null"
-      @save="
-        openCard = null;
-        detailOpen = true;
-      "
-      @bookmark="handleCardBookmark"
-    />
+    <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openFlowDetail(openCard)" @bookmark="handleCardBookmark" />
     <CardDetailView
-      v-if="detailOpen"
+      v-if="detailOpen && detailFlow"
+      :flow="detailFlow"
       @close="
         detailOpen = false;
+        detailFlow = null;
         route = 'records';
       "
-      @bookmark="
-        cards.unshift({
-          id: Date.now(),
-          date: '2026년 5월 20일',
-          title: '오늘은 사실보다 해석이 지배했어요',
-          remember: '해석 42% · 핵심 트리거: 친구가 답장 안 했다',
-          mood: 'interpretation',
-          bookmarked: true,
-        })
-      "
+      @bookmark="handleDetailBookmark"
     />
     <TalismanReveal v-if="revealing && incomingTalisman" :talisman="incomingTalisman" @close="collectTalisman" />
     <FriendAcceptReveal v-if="friendAccepted" :friend="friendAccepted" @close="friendAccepted = null" />
