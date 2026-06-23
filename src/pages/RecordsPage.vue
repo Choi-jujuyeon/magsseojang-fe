@@ -61,16 +61,20 @@ function formatDate(value) {
   if (!value) return "";
   return value.slice(0, 10).replaceAll("-", ".");
 }
-
+function getTypeTag(type) {
+  return `#${TYPE_LABELS[type] ?? "기록"}`;
+}
 function toCard(flow) {
+  const dominantType = flow.dominantType === "action_intent" ? "action" : flow.dominantType;
+
   return {
     id: flow.id,
     flowId: flow.id,
     date: formatDate(flow.createdAt),
-    tags: ["#기록"],
+    tags: [getTypeTag(dominantType)],
     oneLine: flow.title || "제목 없는 기록",
     remember: flow.summary || "요약이 없는 기록이에요.",
-    mood: "interpretation",
+    mood: dominantType || "interpretation",
     bookmarked: flow.bookmarked ?? false,
   };
 }
@@ -115,6 +119,15 @@ const ACT_FILTERS = ["wobA", "wobB", "wobC"];
 const flowCards = ref([]);
 const loading = ref(false);
 const errorMessage = ref("");
+
+const TYPE_LABELS = {
+  fact: "사실",
+  interpretation: "해석",
+  emotion: "감정",
+  worry: "걱정",
+  action: "행동",
+  action_intent: "행동",
+};
 
 function changeTab(nextTab) {
   tab.value = nextTab;
