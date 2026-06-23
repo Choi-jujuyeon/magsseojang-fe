@@ -1,6 +1,7 @@
 <script setup>
 // 커뮤니티 — 친구들의 활동 엿보기 (백엔드 /friends · /talismans · /me 연동)
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useAuthStore } from '../stores/auth'
 import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import Doodles from '../components/Doodles.vue'
@@ -9,6 +10,7 @@ import ReportNotification from '../components/ReportNotification.vue'
 import ToastMsg from '../components/ToastMsg.vue'
 import {
   fetchFriendCode,
+  updateProfile,
   sendFriendRequest,
   fetchFriendRequests,
   acceptFriendRequest,
@@ -36,6 +38,14 @@ import iconFlower from '../assets/MSJ-icon/flower.png'
 import iconCloud from '../assets/MSJ-icon/cloud.png'
 import iconBook from '../assets/MSJ-icon/book.png'
 import iconBookClosed from '../assets/MSJ-icon/book-closed.png'
+import luckyAnger    from '../assets/MSJ-lucky/anger-luck.png'
+import luckyDisgust  from '../assets/MSJ-lucky/disgust-luck.png'
+import luckyFear     from '../assets/MSJ-lucky/fear-luck.png'
+import luckyJoy      from '../assets/MSJ-lucky/joy-luck.png'
+import luckySadness  from '../assets/MSJ-lucky/sadness-luck.png'
+import luckySurprised from '../assets/MSJ-lucky/surprised-luck.png'
+
+const LUCKY_IMGS = [luckyJoy, luckySadness, luckyAnger, luckyFear, luckyDisgust, luckySurprised]
 
 const SCATTER = [
   { src: iconBunny,    size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
@@ -56,6 +66,47 @@ const SCATTER = [
   { src: iconApple,    size: 66,  x: '78%', y: '84%', rot: 12,  op: 0.75 },
   { src: iconTree,     size: 110, x: '28%', y: '90%', rot: 0,   op: 0.7  },
 ]
+
+const auth = useAuthStore()
+const displayName = computed(() => auth.user?.nickname || '오늘도 막써요')
+const profileColor = computed(() => auth.user?.themeColor || '#ffd6e4')
+const statusMessage = computed(() => auth.user?.statusMessage || '')
+
+const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+const editing = ref(false)
+const saving = ref(false)
+const form = ref({ statusMessage: '', themeColor: '#ffd6e4', accentColor: '#e2553e' })
+const statusOk = computed(() => form.value.statusMessage.length <= 100)
+const themeOk = computed(() => HEX_RE.test(form.value.themeColor))
+const accentOk = computed(() => HEX_RE.test(form.value.accentColor))
+const formValid = computed(() => statusOk.value && themeOk.value && accentOk.value)
+function startEdit() {
+  form.value = {
+    statusMessage: auth.user?.statusMessage || '',
+    themeColor: auth.user?.themeColor || '#ffd6e4',
+    accentColor: auth.user?.accentColor || '#e2553e',
+  }
+  editing.value = true
+}
+function cancelEdit() { editing.value = false }
+async function saveProfile() {
+  if (!formValid.value || saving.value) return
+  saving.value = true
+  try {
+    const { data } = await updateProfile({
+      statusMessage: form.value.statusMessage,
+      themeColor: form.value.themeColor,
+      accentColor: form.value.accentColor,
+    })
+    auth.setAuth(auth.accessToken, { ...(auth.user || {}), ...form.value, ...(data || {}) })
+    editing.value = false
+    showToast('프로필을 저장했어요')
+  } catch {
+    showToast('저장에 실패했어요')
+  } finally {
+    saving.value = false
+  }
+}
 
 const props = defineProps({
   guest: { type: Boolean, default: false },
@@ -113,7 +164,7 @@ const activeFriends = computed(() => friendCards.value.filter(f => f.active))
 const activeCountDisplay = computed(() => activeCount.value ?? activeFriends.value.length)
 
 const talismanCards = computed(() => {
-  const real = received.value.map(t => ({
+  const real = received.value.map((t, i) => ({
     id: t.id,
     from: t.fromNickname,
     note: t.message,
@@ -121,17 +172,16 @@ const talismanCards = computed(() => {
     accent: accentFor(t.themeColor),
     date: fmtDate(t.createdAt),
     isRead: t.isRead,
+    image: LUCKY_IMGS[i % LUCKY_IMGS.length],
   }))
   // TODO: 임시 목데이터 — 확인 후 제거
   const mock = [
-    { id: 'm1', from: '채린', note: '오늘도 잘 버텼어!', color: '#ffd6e4', accent: '#e2553e', date: '2026.06.01', isRead: true },
-    { id: 'm2', from: '지수', note: '힘내!', color: '#d6f0ff', accent: '#3a7bd5', date: '2026.06.02', isRead: true },
-    { id: 'm3', from: '민준', note: '같이 잘 해보자', color: '#e8f5d6', accent: '#5aa860', date: '2026.06.03', isRead: true },
-    { id: 'm4', from: '소영', note: '오늘 수고했어', color: '#fff0d6', accent: '#e8763c', date: '2026.06.04', isRead: true },
-    { id: 'm5', from: '현우', note: '잘 될 거야!', color: '#f0d6ff', accent: '#7a64bf', date: '2026.06.05', isRead: true },
-    { id: 'm6', from: '다은', note: '응원해!', color: '#ffe4d6', accent: '#c0392b', date: '2026.06.06', isRead: true },
-    { id: 'm7', from: '태형', note: '파이팅!', color: '#d6ffe8', accent: '#27ae60', date: '2026.06.07', isRead: true },
-    { id: 'm8', from: '예린', note: '넌 할 수 있어', color: '#ffd6f0', accent: '#d63384', date: '2026.06.08', isRead: true },
+    { id: 'm1', from: '채린', note: '오늘도 잘 버텼어!', color: '#ffd6e4', accent: '#e2553e', date: '2026.06.01', isRead: true, image: luckyJoy },
+    { id: 'm2', from: '지수', note: '힘내!', color: '#d6f0ff', accent: '#3a7bd5', date: '2026.06.02', isRead: true, image: luckySadness },
+    { id: 'm3', from: '민준', note: '같이 잘 해보자', color: '#e8f5d6', accent: '#5aa860', date: '2026.06.03', isRead: true, image: luckyAnger },
+    { id: 'm4', from: '소영', note: '오늘 수고했어', color: '#fff0d6', accent: '#e8763c', date: '2026.06.04', isRead: true, image: luckyFear },
+    { id: 'm5', from: '현우', note: '잘 될 거야!', color: '#f0d6ff', accent: '#7a64bf', date: '2026.06.05', isRead: true, image: luckyDisgust },
+    { id: 'm6', from: '다은', note: '응원해!', color: '#ffe4d6', accent: '#c0392b', date: '2026.06.06', isRead: true, image: luckySurprised },
   ]
   return [...real, ...mock]
 })
@@ -373,24 +423,9 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
     <ScatterBg :items="SCATTER" full-width />
 
     <div class="bk-header-wrap" style="position: relative; z-index: 1">
-      <!-- 부적북 버튼 — 콘텐츠 우상단 고정 -->
-      <button v-if="!guest" class="bk-book-img-btn bk-book-abs" @click="openBook">
-        <span class="bk-btn-book" aria-hidden="true">
-          <span v-if="unreadCount" class="bk-unread">{{ unreadCount }}</span>
-        </span>
-        <img :src="iconBookClosed" class="bk-book-img" alt="부적북" />
-        <span class="bk-tooltip hand">부적북</span>
-      </button>
       <!-- 헤더 -->
-      <div style="display: flex; align-items: flex-end; gap: 12px; margin-bottom: 6px">
-        <div style="position: relative">
-          <Doodles type="blob" :size="58" />
-          <div style="position: absolute; top: -8px; right: -10px"><Doodles type="sparkle" :size="22" color="#f0b429" /></div>
-        </div>
-        <div>
-          <p class="hand" style="font-size: 13px; color: var(--ink-soft); margin: 0 0 2px; letter-spacing: 0.08em">WITH FRIENDS</p>
-          <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">커뮤니티</h1>
-        </div>
+      <div style="margin-bottom: 6px">
+        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">커뮤니티</h1>
       </div>
       <p style="font-size: 14.5px; color: var(--ink-soft); font-weight: 500; margin: 10px 0 22px; line-height: 1.6">
         친구들이 지금 어떤 생각을 쓰고 있는지 살짝 엿봐요
@@ -425,6 +460,46 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
       </SketchBox>
 
       <template v-else>
+        <!-- 내 프로필 카드 -->
+        <div v-if="!guest" style="margin-bottom: 14px">
+          <SketchBox fill="var(--card)" :radius="20" filter="wobC" :sw="2.4">
+            <div style="padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 24px">
+              <!-- 왼쪽: 아바타 + 정보 -->
+              <div style="display: flex; align-items: center; gap: 16px">
+                <SketchBox :fill="profileColor" :radius="50" filter="wobA" :sw="2.2" style="width: 56px; height: 56px; flex-shrink: 0">
+                  <div style="display: flex; align-items: center; justify-content: center; height: 56px">
+                    <Doodles type="blob" :size="42" />
+                  </div>
+                </SketchBox>
+                <div>
+                  <div style="display: flex; align-items: center; gap: 10px">
+                    <div class="hand" style="font-size: 22px; line-height: 1.2">{{ displayName }}</div>
+                    <button class="tap prof-edit hand" @click="startEdit" style="font-size: 13px; padding: 3px 10px">수정</button>
+                  </div>
+                  <div style="font-size: 13px; color: var(--ink-soft); font-weight: 500; margin-top: 4px">
+                    {{ statusMessage || '상태 메시지를 남겨보세요' }}
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px">
+                    <span style="font-size: 12px; color: var(--ink-soft); font-weight: 600">친구 코드</span>
+                    <span class="hand" style="font-size: 14px; color: var(--ink); letter-spacing: 0.06em">{{ myCode || '…' }}</span>
+                    <button class="prof-copy hand" :disabled="!myCode" @click="copyCode" style="font-size: 12px; padding: 2px 8px">복사</button>
+                  </div>
+                </div>
+              </div>
+              <!-- 오른쪽: 부적북 -->
+              <SketchBox fill="#fff3d6" :radius="16" filter="wobA" :sw="2.2" style="flex-shrink: 0">
+                <button class="bk-book-img-btn" style="display:flex; flex-direction:column; align-items:center; gap:6px; padding: 14px 20px" @click="openBook">
+                  <span style="position:relative; display:block">
+                    <span v-if="unreadCount" class="bk-unread">{{ unreadCount }}</span>
+                    <img :src="iconBookClosed" alt="부적북" style="width:80px; height:80px; display:block; object-fit:contain" />
+                  </span>
+                  <span class="hand" style="font-size: 14px; color: var(--ink)">부적북</span>
+                </button>
+              </SketchBox>
+            </div>
+          </SketchBox>
+        </div>
+
         <!-- 지금 활동 중 배너 -->
         <SketchBox fill="#fef3e2" :radius="20" filter="wobB" :sw="2.6">
           <div style="padding: 14px 20px; display: flex; align-items: center; gap: 14px">
@@ -463,7 +538,7 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
                 <div :style="{
                   width: '72px', height: '72px', borderRadius: '50%', background: f.color,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  border: '2.5px dashed ' + f.accent,
+                  border: '2.5px solid #3f372c',
                 }">
                   <Doodles type="blob" :size="58" />
                 </div>
@@ -484,11 +559,11 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
               <p style="font-size: 12.5px; color: var(--ink-soft); margin: 0; text-align: center; font-weight: 500; line-height: 1.45">{{ f.mood }}</p>
               <div :style="{
                 display: 'inline-flex', alignItems: 'center', gap: '5px',
-                background: f.active ? f.color : 'var(--paper-2)', borderRadius: '30px',
-                padding: '4px 12px', border: '1.5px solid ' + (f.active ? f.accent : 'var(--line)'),
+                background: '#fff', borderRadius: '30px',
+                padding: '4px 12px', border: '1.5px solid #3f372c',
               }">
-                <div :style="{ width: '7px', height: '7px', borderRadius: '50%', background: f.active ? f.accent : '#aaa' }" />
-                <span class="hand" :style="{ fontSize: '13px', color: f.active ? f.accent : 'var(--ink-soft)' }">{{ f.active ? '활동 중' : '최근 기록' }}</span>
+                <div :style="{ width: '7px', height: '7px', borderRadius: '50%', background: f.active ? '#5aa860' : '#ccc' }" />
+                <span class="hand" :style="{ fontSize: '13px', color: 'var(--ink)' }">{{ f.active ? '활동 중' : '최근 기록' }}</span>
               </div>
             </div>
           </SketchBox>
@@ -670,8 +745,8 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
 
               <!-- 왼쪽 페이지 -->
               <div class="bkm-page-overlay bkm-page-left">
-                <div class="bkm-dashed-box">
-                  <Doodles v-if="leftCard" type="talisman" :size="80" />
+                <div :class="['bkm-dashed-box', { 'bkm-dashed-box--empty': !leftCard?.image }]">
+                  <img v-if="leftCard?.image" :src="leftCard.image" class="bkm-lucky-img" alt="부적" />
                 </div>
                 <div v-if="leftCard" class="bkm-card-info">
                   <div class="hand" style="font-size:18px; font-weight:700" :style="{ color: leftCard.accent }">{{ leftCard.from }}</div>
@@ -683,8 +758,8 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
 
               <!-- 오른쪽 페이지 -->
               <div class="bkm-page-overlay bkm-page-right">
-                <div class="bkm-dashed-box">
-                  <Doodles v-if="rightCard" type="talisman" :size="80" />
+                <div :class="['bkm-dashed-box', { 'bkm-dashed-box--empty': !rightCard?.image }]">
+                  <img v-if="rightCard?.image" :src="rightCard.image" class="bkm-lucky-img" alt="부적" />
                 </div>
                 <div v-if="rightCard" class="bkm-card-info">
                   <div class="hand" style="font-size:18px; font-weight:700" :style="{ color: rightCard.accent }">{{ rightCard.from }}</div>
@@ -712,6 +787,55 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
               <div style="display: flex; gap: 10px">
                 <div style="flex: 1"><SketchButton full fill="var(--card)" filter="wobA" @click="deleteTarget = null">취소</SketchButton></div>
                 <div style="flex: 1"><SketchButton full fill="#e2553e" color="#fff" stroke="#3f372c" filter="wobB" :disabled="deleting" @click="confirmDelete">{{ deleting ? '처리 중…' : '친구 끊기' }}</SketchButton></div>
+              </div>
+            </div>
+          </SketchBox>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- 프로필 수정 모달 -->
+    <Teleport to="body">
+      <div v-if="editing" class="modal-bg" @click="cancelEdit">
+        <div style="width: 100%; max-width: 440px; animation: popIn .3s cubic-bezier(.2,.8,.3,1.2) both" @click.stop>
+          <SketchBox fill="var(--card)" :radius="24" filter="wobC" :sw="3">
+            <div style="padding: 28px 26px 24px">
+              <p class="hand" style="font-size: 24px; margin: 0 0 20px">프로필 수정</p>
+              <div class="prof-form">
+                <label class="pf-field">
+                  <span class="pf-label hand">상태 메시지</span>
+                  <textarea v-model="form.statusMessage" class="pf-input" rows="2" maxlength="100" placeholder="지금 기분이나 한마디를 적어보세요" />
+                  <span class="pf-count" :class="{ over: !statusOk }">{{ form.statusMessage.length }}/100</span>
+                </label>
+                <div style="display: flex; gap: 14px">
+                  <label class="pf-field" style="flex: 1">
+                    <span class="pf-label hand">테마 색</span>
+                    <span class="pf-color">
+                      <input type="color" v-model="form.themeColor" class="pf-swatch" />
+                      <input v-model="form.themeColor" class="pf-input pf-hex" placeholder="#RRGGBB" />
+                    </span>
+                    <span v-if="!themeOk" class="pf-hint">#RGB 또는 #RRGGBB 형식</span>
+                  </label>
+                  <label class="pf-field" style="flex: 1">
+                    <span class="pf-label hand">강조 색</span>
+                    <span class="pf-color">
+                      <input type="color" v-model="form.accentColor" class="pf-swatch" />
+                      <input v-model="form.accentColor" class="pf-input pf-hex" placeholder="#RRGGBB" />
+                    </span>
+                    <span v-if="!accentOk" class="pf-hint">#RGB 또는 #RRGGBB 형식</span>
+                  </label>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 6px">
+                  <div style="flex: 1"><SketchButton full fill="var(--card)" filter="wobA" @click="cancelEdit">취소</SketchButton></div>
+                  <div style="flex: 1.4">
+                    <SketchButton full filter="wobB"
+                      :fill="formValid && !saving ? '#5aa860' : '#e8d8b8'"
+                      :color="formValid && !saving ? '#fff' : '#a59a84'"
+                      :disabled="!formValid || saving"
+                      @click="saveProfile"
+                    >{{ saving ? '저장 중…' : '저장하기' }}</SketchButton>
+                  </div>
+                </div>
               </div>
             </div>
           </SketchBox>
@@ -749,6 +873,38 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
   background: #fff7e6; border: 2px dashed #e8c98c; border-radius: 14px;
   padding: 10px 14px; margin-bottom: 14px;
 }
+.prof-edit {
+  border: 2px solid #7a64bf; background: #fff; border-radius: 10px;
+  padding: 5px 14px; font-size: 15px; color: #7a64bf; cursor: pointer; flex-shrink: 0;
+}
+.prof-edit:hover { background: #f1edff; }
+.prof-form {
+  margin-top: 14px; padding-top: 14px; border-top: 2px dashed var(--line);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.pf-field { display: block; position: relative; }
+.pf-label { display: block; font-size: 15px; color: var(--ink-soft); margin: 0 0 5px 2px; }
+.pf-input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 15px;
+  border: 2.2px solid var(--line); border-radius: 12px; background: var(--paper);
+  color: var(--ink); outline: none; font-family: var(--body); font-weight: 500; resize: none;
+}
+.pf-input:focus { border-color: #e8763c; background: #fffdf7; }
+.pf-count { position: absolute; right: 6px; bottom: 8px; font-size: 11.5px; color: #b8a98c; font-weight: 600; }
+.pf-count.over { color: #e2553e; }
+.pf-color { display: flex; align-items: center; gap: 8px; }
+.pf-swatch {
+  width: 40px; height: 40px; flex-shrink: 0; padding: 0; border: 2.2px solid var(--line);
+  border-radius: 10px; background: none; cursor: pointer;
+}
+.pf-hex { text-transform: lowercase; }
+.pf-hint { display: block; font-size: 12px; color: #e2553e; font-weight: 600; margin: 4px 0 0 2px; }
+.prof-copy {
+  flex-shrink: 0; border: 2px solid #3f372c; background: #fff; border-radius: 10px;
+  padding: 6px 14px; font-size: 15px; cursor: pointer; color: #3f372c;
+}
+.prof-copy:disabled { opacity: .5; cursor: default; }
+.prof-copy:hover:not(:disabled) { background: #fff3d6; }
 .mycode-copy {
   flex-shrink: 0; border: 2px solid #3f372c; background: #fff; border-radius: 10px;
   padding: 6px 14px; font-size: 15px; cursor: pointer; color: #3f372c;
@@ -895,9 +1051,15 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
 /* 점선 직사각형 — 부적만 채움 */
 .bkm-dashed-box {
   width: 50%; aspect-ratio: 3/4;
-  border: 2px dashed #b8a98c; border-radius: 14px;
+  border-radius: 14px;
   display: flex; align-items: center; justify-content: center;
   box-sizing: border-box; flex-shrink: 0;
+}
+.bkm-dashed-box--empty {
+  border: 2px dashed #b8a98c;
+}
+.bkm-lucky-img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
 }
 .bkm-dashed-box :deep(svg) {
   width: 88% !important; height: 88% !important;
