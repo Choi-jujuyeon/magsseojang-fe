@@ -28,6 +28,10 @@ import { DUMP_TEXT, NODE_TYPES, NODE_HINTS, LOADING_MSGS } from "../data/demo.js
 const MAX_QUESTION_COUNT = 5;
 
 const analysis = ref({
+  title: "",
+  summary: "",
+  actionSuggestion: "",
+  emotionCategory: "",
   segments: [],
   relations: [],
 });
@@ -173,6 +177,10 @@ async function submit() {
   const dumpText = text.value.trim();
 
   analysis.value = {
+    title: "",
+    summary: "",
+    actionSuggestion: "",
+    emotionCategory: "",
     segments: [],
     relations: [],
   };
@@ -189,6 +197,10 @@ async function submit() {
     const { data } = await analyzeFlow({ dumpText });
 
     analysis.value = {
+      title: data.title ?? makeTitle(dumpText),
+      summary: data.summary ?? makeSummary(dumpText),
+      actionSuggestion: data.actionSuggestion ?? "지금 가장 부담되는 부분 하나만 골라 작게 시작해보세요.",
+      emotionCategory: data.emotionCategory ?? "",
       segments: data.segments ?? [],
       relations: data.relations ?? [],
     };
@@ -253,14 +265,15 @@ async function finishFlow() {
     try {
       const { data } = await saveFlow({
         dumpText: text.value.trim(),
-        title: makeTitle(text.value),
-        summary: makeSummary(text.value),
+        title: analysis.value.title || makeTitle(text.value),
+        summary: analysis.value.summary || makeSummary(text.value),
+        actionSuggestion: analysis.value.actionSuggestion || "지금 가장 부담되는 부분 하나만 골라 작게 시작해보세요.",
+        emotionCategory: analysis.value.emotionCategory || null,
         segments: analysis.value.segments,
         relations: analysis.value.relations,
         qaHistory: qaHistory.value,
         sessionComplete: true,
       });
-
       savedFlowId.value = data.flowId ?? null;
     } catch (error) {
       console.error(error);
@@ -276,6 +289,10 @@ function resetWorkspace() {
   msg.value = 0;
   popNode.value = null;
   analysis.value = {
+    title: "",
+    summary: "",
+    actionSuggestion: "",
+    emotionCategory: "",
     segments: [],
     relations: [],
   };
