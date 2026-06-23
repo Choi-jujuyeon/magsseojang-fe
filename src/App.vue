@@ -1,7 +1,7 @@
 <script setup>
 // 앱 라우터 — splash → login → (oauth → onboard) → 웹 앱 셸
 import { ref, onMounted, onUnmounted } from "vue";
-import { fetchFlowDetail, updateFlow } from "./api/flow";
+import { deleteFlow, fetchFlowDetail, updateFlow } from "./api/flow";
 import WobbleDefs from "./components/WobbleDefs.vue";
 import AppShell from "./components/AppShell.vue";
 import ToastMsg from "./components/ToastMsg.vue";
@@ -36,6 +36,8 @@ const toast = ref(null);
 const openCard = ref(null);
 const detailOpen = ref(false);
 const detailFlow = ref(null);
+const recordsReloadKey = ref(0);
+
 const prefillText = ref(""); // 사이드바 빠른 던지기 → 워크스페이스
 
 // 받은 부적 (데모: 채린이 보낸 부적이 도착해 있음)
@@ -217,6 +219,31 @@ async function handleDetailBookmark(nextFlow) {
     showToast("북마크 저장에 실패했어요.");
   }
 }
+async function handleDeleteFlow(card) {
+  const flowId = card?.flowId ?? card?.id;
+
+  if (!flowId) {
+    showToast("삭제할 기록 ID를 찾지 못했어요.");
+    return;
+  }
+
+  const ok = window.confirm("이 기록을 삭제할까요? 삭제한 기록은 되돌릴 수 없어요.");
+  if (!ok) return;
+
+  try {
+    await deleteFlow(flowId);
+
+    openCard.value = null;
+    detailOpen.value = false;
+    detailFlow.value = null;
+    recordsReloadKey.value += 1;
+
+    showToast("기록을 삭제했어요.");
+  } catch (error) {
+    console.error(error);
+    showToast("기록 삭제에 실패했어요.");
+  }
+}
 </script>
 
 <template>
@@ -264,12 +291,12 @@ async function handleDetailBookmark(nextFlow) {
     >
       <DashboardPage v-if="route === 'dash'" :guest="guest" @new="route = 'workspace'" />
       <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" @end="detailOpen = true" />
-      <RecordsPage v-else-if="route === 'records'" :cards="cards" @open-card="openCard = $event" />
+      <RecordsPage v-else-if="route === 'records'" :key="recordsReloadKey" :cards="cards" @open-card="openCard = $event" />
       <CommunityPage v-else-if="route === 'community'" :guest="guest" />
       <SettingsPage v-else-if="route === 'settings'" :guest="guest" @logout="logout" />
     </AppShell>
 
-    <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openFlowDetail(openCard)" @bookmark="handleCardBookmark" />
+    <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openFlowDetail(openCard)" @bookmark="handleCardBookmark" @delete="handleDeleteFlow" />
     <CardDetailView
       v-if="detailOpen && detailFlow"
       :flow="detailFlow"

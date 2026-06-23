@@ -10,8 +10,7 @@ import { NODE_TYPES } from "../data/demo.js";
 const props = defineProps({
   card: { type: Object, required: true },
 });
-const emit = defineEmits(["save", "close", "bookmark"]);
-
+const emit = defineEmits(["save", "close", "bookmark", "delete"]);
 const m = () => NODE_TYPES[props.card.mood];
 const starred = computed(() => props.card.bookmarked ?? false);
 
@@ -71,6 +70,11 @@ function toggleBookmark() {
             <div style="flex: 1.4">
               <SketchButton full fill="#5aa860" color="#fff" stroke="#3f372c" filter="wobB" @click="emit('save')">상세보기</SketchButton>
             </div>
+
+            <div style="flex: 1">
+              <SketchButton full fill="#fff0ec" color="#e2553e" stroke="#3f372c" filter="wobC" @click="emit('delete', card)">삭제</SketchButton>
+            </div>
+
             <div style="flex: 1">
               <SketchButton full fill="var(--card)" filter="wobA" @click="emit('close')">닫기</SketchButton>
             </div>
