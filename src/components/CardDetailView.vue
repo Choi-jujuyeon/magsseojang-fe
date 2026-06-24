@@ -174,12 +174,23 @@ const reportCallout = computed(() => {
     <div class="detail-wrap" @click.stop>
       <button class="dt-close hand" @click="emit('close')">✕</button>
       <!-- 북마크 — 모달 오른쪽 가장자리에 걸침 -->
-      <button class="dt-star dt-bookmark-tab" :class="{ on: starred }" @click.stop="starred = !starred; if (starred) emit('bookmark')">
+      <button
+        class="dt-star dt-bookmark-tab"
+        :class="{ on: starred }"
+        @click.stop="
+          starred = !starred;
+          if (starred) emit('bookmark');
+        "
+      >
         <svg width="32" height="46" viewBox="0 0 24 36" fill="none">
-          <path d="M3 0 L21 0 Q23 0 23 2 L23 35 L12 27 L1 35 L1 2 Q1 0 3 0 Z"
+          <path
+            d="M3 0 L21 0 Q23 0 23 2 L23 35 L12 27 L1 35 L1 2 Q1 0 3 0 Z"
             :fill="starred ? '#e8763c' : 'var(--card)'"
             :stroke="starred ? '#e8763c' : '#3f372c'"
-            stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+            stroke-width="2"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
         </svg>
       </button>
       <div class="detail-modal">
@@ -232,11 +243,13 @@ const reportCallout = computed(() => {
                 <div class="dt-head-right">
                   <div class="dt-card-label">핵심 트리거</div>
                   <div class="dt-trigger-num hand">
-                    {{ triggerPct }}
+                    {{ flow.coreTriggerRatio ?? triggerPct }}
                     <span class="pct">%</span>
                   </div>
-                  <div class="dt-trigger-quote hand">“{{ shortText(triggerSegment?.content, 18) }}”</div>
-                  <p class="dt-trigger-desc">이 표현에서 여러 생각 조각이 이어졌어요. 전체 Relation 중 {{ triggerPct }}%가 이 지점에서 출발했어요.</p>
+
+                  <div class="dt-trigger-quote hand">“{{ shortText(flow.coreTrigger || triggerSegment?.content, 18) }}”</div>
+
+                  <p class="dt-trigger-desc">이 표현에서 여러 생각 조각이 이어졌어요. 전체 Relation 중 {{ flow.coreTriggerRatio ?? triggerPct }}%가 이 지점에서 출발했어요.</p>
                 </div>
               </div>
             </SketchBox>
@@ -433,11 +446,18 @@ const reportCallout = computed(() => {
   line-height: 0;
   transition: transform 0.15s;
 }
-.dt-star:hover { transform: scale(1.08); }
-.dt-star.on svg path { filter: drop-shadow(0 0 4px rgba(232,118,60,.4)); }
+.dt-star:hover {
+  transform: scale(1.08);
+}
+.dt-star.on svg path {
+  filter: drop-shadow(0 0 4px rgba(232, 118, 60, 0.4));
+}
 .dt-bookmark-tab {
-  position: absolute; top: 0px; right: 50px; z-index: 10;
-  filter: drop-shadow(1px 2px 3px rgba(0,0,0,0.2));
+  position: absolute;
+  top: 0px;
+  right: 50px;
+  z-index: 10;
+  filter: drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.2));
 }
 
 .dt-close {

@@ -8,8 +8,6 @@ import ActionIcon from "../components/ActionIcon.vue";
 import MiniCard from "../components/MiniCard.vue";
 import ScatterBg from "../components/ScatterBg.vue";
 import { ACTIONS } from "../data/demo.js";
-
-
 import charSadness from "../assets/MSJ-character/sadness.png";
 import charJoy from "../assets/MSJ-character/joy.png";
 import charAnger from "../assets/MSJ-character/anger.png";
@@ -17,8 +15,15 @@ import charFear from "../assets/MSJ-character/fear.png";
 import charDisgust from "../assets/MSJ-character/dusgust.png";
 import charSurprised from "../assets/MSJ-character/suprised.png";
 
-const mood = ref("sadness");
-const moodChar = { sadness: charSadness, joy: charJoy, anger: charAnger, fear: charFear, disgust: charDisgust, surprised: charSurprised };
+const moodChar = {
+  sadness: charSadness,
+  joy: charJoy,
+  anger: charAnger,
+  fear: charFear,
+  disgust: charDisgust,
+  surprise: charSurprised,
+};
+
 import iconSun from "../assets/MSJ-icon/sun.png";
 import iconCloud from "../assets/MSJ-icon/cloud.png";
 import iconStar from "../assets/MSJ-icon/stars.png";
@@ -56,27 +61,38 @@ const SCATTER = [
 const props = defineProps({
   cards: { type: Array, default: () => [] },
 });
-const emit = defineEmits(["openCard"]);
-
+const emit = defineEmits(["open-card"]);
+function openRecordCard(card) {
+  console.log("카드 클릭됨:", card);
+  emit("open-card", card);
+}
 const tab = ref("all");
+const searchKeyword = ref("");
+const selectedEmotion = ref("");
 function formatDate(value) {
   if (!value) return "";
   return value.slice(0, 10).replaceAll("-", ".");
 }
-function getTypeTag(type) {
-  return `#${TYPE_LABELS[type] ?? "기록"}`;
-}
+
 function toCard(flow) {
-  const dominantType = flow.dominantType === "action_intent" ? "action" : flow.dominantType;
+  const emotion = flow.emotionCategory;
 
   return {
     id: flow.id,
     flowId: flow.id,
     date: formatDate(flow.createdAt),
-    tags: [getTypeTag(dominantType)],
+    tags: emotion ? [`#${EMOTION_LABELS[emotion] ?? "감정"}`] : ["#감정없음"],
     oneLine: flow.title || "제목 없는 기록",
     remember: flow.summary || "요약이 없는 기록이에요.",
-    mood: dominantType || "interpretation",
+
+    emotionCategory: emotion || null,
+    emotionImage: emotion ? moodChar[emotion] : charSadness,
+
+    mood: "emotion",
+
+    coreTrigger: flow.coreTrigger,
+    coreTriggerRatio: flow.coreTriggerRatio,
+    luckyMessage: flow.luckyMessage,
     bookmarked: flow.bookmarked ?? false,
   };
 }
@@ -85,15 +101,23 @@ async function loadFlows() {
   errorMessage.value = "";
 
   try {
+    const keywordText = searchKeyword.value.trim();
+    const emotionFromKeyword = getEmotionCategoryFromKeyword(keywordText);
+
+    const emotionCategory = selectedEmotion.value || emotionFromKeyword;
+    const keyword = emotionFromKeyword ? "" : keywordText;
+
     const { data } = await fetchFlows({
       page: 0,
       size: 20,
+      keyword,
+      emotionCategory,
       bookmarked: tab.value === "book" ? true : null,
     });
 
     flowCards.value = (data.items ?? []).map(toCard);
   } catch (error) {
-    console.error(error);
+    console.error("fetchFlows error:", error);
     errorMessage.value = "기록 목록을 불러오지 못했어요. 로그인 상태와 백엔드 서버를 확인해 주세요.";
     flowCards.value = [];
   } finally {
@@ -122,17 +146,60 @@ const flowCards = ref([]);
 const loading = ref(false);
 const errorMessage = ref("");
 
-const TYPE_LABELS = {
-  fact: "사실",
-  interpretation: "해석",
-  emotion: "감정",
-  worry: "걱정",
-  action: "행동",
-  action_intent: "행동",
-};
+const todayMood = computed(() => {
+  return flowCards.value[0]?.emotionCategory || "sadness";
+});
 
 function changeTab(nextTab) {
   tab.value = nextTab;
+  loadFlows();
+}
+function searchFlows() {
+  loadFlows();
+}
+
+function clearSearch() {
+  searchKeyword.value = "";
+  selectedEmotion.value = "";
+  loadFlows();
+}
+const EMOTION_LABELS = {
+  anger: "분노",
+  disgust: "혐오",
+  fear: "두려움",
+  joy: "행복",
+  sadness: "슬픔",
+  surprise: "놀람",
+};
+const EMOTION_SEARCH_MAP = {
+  "#분노": "anger",
+  분노: "anger",
+  "#혐오": "disgust",
+  혐오: "disgust",
+  "#두려움": "fear",
+  두려움: "fear",
+  "#행복": "joy",
+  행복: "joy",
+  "#슬픔": "sadness",
+  슬픔: "sadness",
+  "#놀람": "surprise",
+  놀람: "surprise",
+};
+const EMOTION_FILTERS = [
+  { label: "분노", value: "anger" },
+  { label: "혐오", value: "disgust" },
+  { label: "두려움", value: "fear" },
+  { label: "행복", value: "joy" },
+  { label: "슬픔", value: "sadness" },
+  { label: "놀람", value: "surprise" },
+];
+
+function getEmotionCategoryFromKeyword(keyword) {
+  const trimmed = keyword.trim();
+  return EMOTION_SEARCH_MAP[trimmed] ?? null;
+}
+function selectEmotionFilter(emotion) {
+  selectedEmotion.value = selectedEmotion.value === emotion ? "" : emotion;
   loadFlows();
 }
 </script>
@@ -152,7 +219,7 @@ function changeTab(nextTab) {
         <div style="font-size: 14px; color: var(--ink-soft); margin-bottom: 12px; padding-left: 2px; line-height: 1.5; font-weight: 500">오늘 기분이 어때요?</div>
         <SketchBox fill="var(--card)" :radius="20" filter="wobB" :sw="2.4" style="flex: 1; display: flex; flex-direction: column; overflow: hidden">
           <div style="height: 100%; display: flex; align-items: center; justify-content: center; padding: 18px 14px">
-            <img :src="moodChar[mood]" width="140" height="140" style="display: block; object-fit: contain" />
+            <img :src="moodChar[todayMood] || charSadness" width="140" height="140" style="display: block; object-fit: contain" />
           </div>
         </SketchBox>
       </div>
@@ -228,12 +295,37 @@ function changeTab(nextTab) {
         </button>
       </div>
     </div>
+    <div class="record-search-row">
+      <!-- 왼쪽 2/3 검색창 -->
+      <div class="record-search-left">
+        <input v-model="searchKeyword" class="record-search-input" placeholder="제목, 내용, #감정으로 검색해보세요" @keyup.enter="searchFlows" />
+
+        <button class="record-search-button tap" @click="searchFlows">검색</button>
+
+        <button v-if="searchKeyword || selectedEmotion" class="record-clear-button tap" @click="clearSearch">초기화</button>
+      </div>
+
+      <!-- 오른쪽 1/3 감정 필터 -->
+      <div class="record-emotion-filter">
+        <button
+          v-for="emotion in EMOTION_FILTERS"
+          :key="emotion.value"
+          class="emotion-filter-chip tap"
+          :class="{ active: selectedEmotion === emotion.value }"
+          @click="selectEmotionFilter(emotion.value)"
+        >
+          #{{ emotion.label }}
+        </button>
+      </div>
+    </div>
     <div v-if="loading" style="text-align: center; padding: 48px 0; color: var(--ink-soft); font-weight: 700">기록을 불러오는 중이에요...</div>
 
     <div v-else-if="errorMessage" style="text-align: center; padding: 48px 0; color: #e2553e; font-weight: 700">
       {{ errorMessage }}
     </div>
-    <div v-else-if="list.length" class="cards-grid" style="margin-top: 22px"><MiniCard v-for="(c, i) in list" :key="i" :card="c" clickable @click="emit('openCard', c)" /></div>
+    <div v-else-if="list.length" class="cards-grid" style="margin-top: 22px; position: relative; z-index: 1">
+      <MiniCard v-for="c in list" :key="c.flowId || c.id" :card="c" clickable @click="openRecordCard(c)" />
+    </div>
     <div v-else style="text-align: center; padding: 70px 0; opacity: 0.85">
       <Doodles type="heart" :size="52" color="#d8c9a6" />
       <p style="font-size: 16px; color: var(--ink-soft); margin-top: 12px; font-weight: 600">아직 북마크한 카드가 없어요.</p>

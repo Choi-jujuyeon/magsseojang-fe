@@ -17,12 +17,13 @@ export function saveFlow(payload) {
   return axiosInstance.post("/api/flows", payload);
 }
 
-export function fetchFlows({ page = 0, size = 10, keyword = "", bookmarked = null } = {}) {
+export function fetchFlows({ page = 0, size = 10, keyword = "", emotionCategory = null, bookmarked = null } = {}) {
   return axiosInstance.get("/api/flows", {
     params: {
       page,
       size,
       keyword: keyword || undefined,
+      emotionCategory: emotionCategory || undefined,
       bookmarked: bookmarked === null ? undefined : bookmarked,
     },
   });

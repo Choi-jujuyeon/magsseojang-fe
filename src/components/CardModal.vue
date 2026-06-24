@@ -11,7 +11,7 @@ const props = defineProps({
   card: { type: Object, required: true },
 });
 const emit = defineEmits(["save", "close", "bookmark", "delete"]);
-const m = () => NODE_TYPES[props.card.mood];
+const m = () => NODE_TYPES[props.card.mood] || NODE_TYPES.emotion || NODE_TYPES.interpretation;
 const starred = computed(() => props.card.bookmarked ?? false);
 
 function toggleBookmark() {
@@ -50,7 +50,8 @@ function toggleBookmark() {
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center">
             <span class="hand" style="font-size: 19px; color: var(--ink-soft)">{{ card.date }}</span>
-            <span :style="{ width: '16px', height: '16px', borderRadius: '50%', background: m().color }" />
+            <img v-if="card.emotionImage" :src="card.emotionImage" alt="" style="width: 34px; height: 34px; object-fit: contain" />
+            <span v-else :style="{ width: '16px', height: '16px', borderRadius: '50%', background: m().color }" />
           </div>
           <div style="display: flex; gap: 7px; flex-wrap: wrap; margin: 12px 0 14px">
             <TagChip v-for="t in card.tags" :key="t" color="#7a64bf">{{ t }}</TagChip>

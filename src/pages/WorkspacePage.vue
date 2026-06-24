@@ -200,9 +200,14 @@ async function submit() {
       title: data.title ?? makeTitle(dumpText),
       summary: data.summary ?? makeSummary(dumpText),
       actionSuggestion: data.actionSuggestion ?? "지금 가장 부담되는 부분 하나만 골라 작게 시작해보세요.",
-      emotionCategory: data.emotionCategory ?? "",
+      emotionCategory: data.emotionCategory ?? "sadness",
+      coreTrigger: data.coreTrigger ?? "",
+      coreTriggerRatio: data.coreTriggerRatio ?? 0,
+      luckyMessage: data.luckyMessage ?? "",
       segments: data.segments ?? [],
       relations: data.relations ?? [],
+      question: data.question ?? null,
+      sessionComplete: data.sessionComplete ?? false,
     };
 
     currentQuestion.value = data.question ?? null;
@@ -263,16 +268,19 @@ async function finishFlow() {
 
   if (!props.guest) {
     try {
-      const { data } = await saveFlow({
-        dumpText: text.value.trim(),
-        title: analysis.value.title || makeTitle(text.value),
-        summary: analysis.value.summary || makeSummary(text.value),
-        actionSuggestion: analysis.value.actionSuggestion || "지금 가장 부담되는 부분 하나만 골라 작게 시작해보세요.",
-        emotionCategory: analysis.value.emotionCategory || null,
+      await saveFlow({
+        dumpText: dumpText.value,
+        title: analysis.value.title,
+        summary: analysis.value.summary,
+        actionSuggestion: analysis.value.actionSuggestion,
+        emotionCategory: analysis.value.emotionCategory,
+        coreTrigger: analysis.value.coreTrigger,
+        coreTriggerRatio: analysis.value.coreTriggerRatio,
+        luckyMessage: analysis.value.luckyMessage,
         segments: analysis.value.segments,
         relations: analysis.value.relations,
         qaHistory: qaHistory.value,
-        sessionComplete: true,
+        sessionComplete: analysis.value.sessionComplete,
       });
       savedFlowId.value = data.flowId ?? null;
     } catch (error) {
