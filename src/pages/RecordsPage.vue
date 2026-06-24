@@ -8,6 +8,8 @@ import ActionIcon from "../components/ActionIcon.vue";
 import MiniCard from "../components/MiniCard.vue";
 import ScatterBg from "../components/ScatterBg.vue";
 import { ACTIONS } from "../data/demo.js";
+
+
 import charSadness from "../assets/MSJ-character/sadness.png";
 import charJoy from "../assets/MSJ-character/joy.png";
 import charAnger from "../assets/MSJ-character/anger.png";
