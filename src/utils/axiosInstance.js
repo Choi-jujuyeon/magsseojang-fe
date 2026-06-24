@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuthStore } from "@/stores/auth";
+import { mockAdapter } from "@/api/mock";
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -7,6 +8,13 @@ const axiosInstance = axios.create({
   baseURL,
   timeout: 30000,
 });
+
+// 데모 모드 — VITE_MOCK=1 로 dev 서버를 띄우면 백엔드/AI 없이 가짜 응답으로 화면 흐름을 확인할 수 있다.
+// (npm run dev:mock). 플래그가 꺼져 있으면 실제 요청 그대로.
+if (import.meta.env.VITE_MOCK === "1" || import.meta.env.VITE_MOCK === "true") {
+  axiosInstance.defaults.adapter = mockAdapter;
+  console.info("[MSJ] 데모(목) 모드 — 백엔드 호출이 가짜 응답으로 대체됩니다.");
+}
 
 axiosInstance.interceptors.request.use((config) => {
   const auth = useAuthStore();

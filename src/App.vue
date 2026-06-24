@@ -22,7 +22,7 @@ import SettingsPage from "./pages/SettingsPage.vue";
 import { PAST_CARDS } from "./data/demo.js";
 import { useAuthStore } from "./stores/auth";
 import { logout as logoutApi } from "./api/auth";
-import { sendHeartbeat, fetchFriendRequests, acceptFriendRequest, rejectFriendRequest } from "./api/community";
+import { sendHeartbeat, fetchFriendRequests, acceptFriendRequest, rejectFriendRequest, fetchUnreadTalismans } from "./api/community";
 
 const auth = useAuthStore();
 
@@ -107,6 +107,57 @@ function stopHeartbeat() {
   }
 }
 
+// 부적 알람 — 로그인 상태에서 /talismans/unread를 폴링한다.
+//   · count → 부적북 배지(unreadTalismanCount, CommunityPage로 내려줌)
+//   · 새로 도착한 item마다 "○○님이 부적을 보냈어요" 토스트 (발송될 때마다 계속 뜸)
+const unreadTalismanCount = ref(0);
+const seenTalismanKeys = new Set(); // 이미 토스트로 알린 부적(중복 알림 방지)
+let talismanTimer = null;
+function talismanItemKey(it) {
+  return it?.id ?? `${it?.senderName ?? it?.fromNickname ?? it?.nickname ?? ""}|${it?.date ?? it?.createdAt ?? ""}`;
+}
+async function pollTalismans(silent = false) {
+  // silent=true → 배지만 갱신하고 토스트는 띄우지 않음(진입 직후 기존 미읽음 시드용)
+  if (guest.value || !auth.isAuthenticated) return;
+  try {
+    const { data } = await fetchUnreadTalismans();
+    const items = Array.isArray(data?.items) ? data.items : [];
+    unreadTalismanCount.value = data?.count ?? items.length;
+    for (const it of items) {
+      const key = talismanItemKey(it);
+      if (seenTalismanKeys.has(key)) continue;
+      seenTalismanKeys.add(key);
+      if (!silent) {
+        const name = it?.senderName ?? it?.fromNickname ?? it?.nickname ?? "친구";
+        showToast(`${name}님이 부적을 보냈어요`);
+      }
+    }
+  } catch {
+    /* 조용히 무시 — 401이면 인터셉터가 처리 */
+  }
+}
+function startTalismanPoll() {
+  if (guest.value || !auth.isAuthenticated) return;
+  stopTalismanPoll();
+  pollTalismans(true); // 진입 시: 기존 미읽음은 배지에만 반영(토스트 X)
+  talismanTimer = setInterval(() => pollTalismans(false), 20000);
+}
+function stopTalismanPoll() {
+  if (talismanTimer) {
+    clearInterval(talismanTimer);
+    talismanTimer = null;
+  }
+}
+function resetTalismanAlarm() {
+  stopTalismanPoll();
+  unreadTalismanCount.value = 0;
+  seenTalismanKeys.clear();
+}
+// 부적북에서 읽음 처리됨 → 서버 기준으로 배지를 즉시 다시 맞춘다.
+function onTalismansRead() {
+  pollTalismans(true);
+}
+
 let splashTimer;
 onMounted(() => {
   window.addEventListener("msj:unauthorized", handleUnauthorized);
@@ -116,6 +167,7 @@ onMounted(() => {
     screen.value = "app";
     route.value = "dash";
     startHeartbeat();
+    startTalismanPoll();
     loadFriendRequests();
     return;
   }
@@ -126,13 +178,27 @@ onMounted(() => {
 onUnmounted(() => {
   clearTimeout(splashTimer);
   stopHeartbeat();
+  stopTalismanPoll();
   window.removeEventListener("msj:unauthorized", handleUnauthorized);
 });
 
+// 토스트 — 여러 부적이 한 번에 들어와도 순서대로 하나씩 보여준다(덮어쓰기 방지).
+const toastQueue = []
+let toastShowing = false
 function showToast(m) {
-  toast.value = m;
+  toastQueue.push(m);
+  if (!toastShowing) drainToasts();
+}
+function drainToasts() {
+  if (!toastQueue.length) {
+    toastShowing = false;
+    return;
+  }
+  toastShowing = true;
+  toast.value = toastQueue.shift();
   setTimeout(() => {
     toast.value = null;
+    setTimeout(drainToasts, 220);
   }, 1800);
 }
 async function openFlowDetail(card) {
@@ -160,12 +226,12 @@ function login() {
 }
 function emailLogin(user) {
   // LoginPage가 /user/me 응답(user 객체)을 넘겨줌
-
   guest.value = false;
   userName.value = user?.nickname || "";
   screen.value = "app";
   route.value = "dash";
   startHeartbeat();
+  startTalismanPoll();
   loadFriendRequests();
 }
 function signupDone(payload) {
@@ -181,6 +247,7 @@ function enterGuest() {
 }
 async function logout() {
   stopHeartbeat();
+  resetTalismanAlarm();
   // 서버에서 refreshToken을 먼저 무효화 (네트워크 실패해도 로컬 정리는 진행).
   try {
     if (auth.refreshToken) await logoutApi({ refreshToken: auth.refreshToken });
@@ -197,6 +264,7 @@ async function logout() {
 function handleUnauthorized() {
   // 토큰 만료(401): axios 인터셉터가 토큰을 비우고 이 이벤트를 발생 → 로그인 화면으로
   stopHeartbeat();
+  resetTalismanAlarm();
   guest.value = false;
   userName.value = "";
   screen.value = "login";
@@ -331,11 +399,13 @@ async function handleDeleteFlow(card) {
         v-else-if="route === 'community'"
         :guest="guest"
         :friend-request="friendRequest"
+        :unread-count="unreadTalismanCount"
         @accept-friend="
           acceptFriend($event);
           loadFriendRequests();
         "
         @reject-friend="loadFriendRequests()"
+        @talismans-read="onTalismansRead"
       />
       <SettingsPage v-else-if="route === 'settings'" :guest="guest" @logout="logout" />
     </AppShell>

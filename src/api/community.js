@@ -70,17 +70,20 @@ export function sendTalisman({ receiverId, recordId }) {
   return axiosInstance.post("/talismans", { receiverId, recordId });
 }
 
-// 받은 부적 목록(최신순, "부적북") — [{ id, fromNickname, message, themeColor, createdAt, isRead }]
+// 받은 부적 목록(최신순, "부적북") — 기록(날짜) 단위로 묶여서 옴.
+//   [{ date, emotionCategory, message, senderName, senderCount, isRead }]
+//   senderCount = 같은 기록에 부적을 보낸 사람 수 / senderName = 대표(최근) 보낸 사람.
+//   ※ 트리거 본문은 내려오지 않는다(받는 사람도 보낸 사람도 못 봄).
 export function fetchReceivedTalismans() {
   return axiosInstance.get("/talismans/received");
 }
 
-// 안 읽은 부적 개수+목록 (알림 배지용) — { count, items: [...] }
+// 안 읽은 부적 개수+목록 (알림 배지·토스트용) — { count, items: [{ senderName, date, ... }] }
 export function fetchUnreadTalismans() {
   return axiosInstance.get("/talismans/unread");
 }
 
-// 부적 읽음 처리 — 200
-export function markTalismanRead(id) {
-  return axiosInstance.patch(`/talismans/${id}/read`);
+// 부적 읽음 처리 — 카드(날짜) 단위. PATCH /talismans/received/read?date=YYYY-MM-DD. 200
+export function markTalismanReadByDate(date) {
+  return axiosInstance.patch("/talismans/received/read", null, { params: { date } });
 }
