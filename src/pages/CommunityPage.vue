@@ -20,8 +20,7 @@ import {
   deleteFriend,
   sendTalisman,
   fetchReceivedTalismans,
-  fetchUnreadTalismans,
-  markTalismanRead,
+  markTalismanReadByDate,
 } from '../api/community'
 import iconDucky from '../assets/MSJ-icon/ducky.png'
 import iconApple from '../assets/MSJ-icon/apple.png'
@@ -45,7 +44,22 @@ import luckyJoy      from '../assets/MSJ-lucky/joy-luck.png'
 import luckySadness  from '../assets/MSJ-lucky/sadness-luck.png'
 import luckySurprised from '../assets/MSJ-lucky/surprised-luck.png'
 
-const LUCKY_IMGS = [luckyJoy, luckySadness, luckyAnger, luckyFear, luckyDisgust, luckySurprised]
+// 감정(6종) → 부적 용지 이미지. 백엔드 emotionCategory 값 기준.
+// (파일명은 surprised지만 백엔드 값은 surprise 라서 키를 맞춰 둠)
+const LUCKY_BY_EMOTION = {
+  joy: luckyJoy,
+  sadness: luckySadness,
+  anger: luckyAnger,
+  fear: luckyFear,
+  disgust: luckyDisgust,
+  surprise: luckySurprised,
+}
+const LUCKY_FALLBACK = [luckyJoy, luckySadness, luckyAnger, luckyFear, luckyDisgust, luckySurprised]
+// emotion이 매핑에 없거나 비어 있으면 인덱스로 돌려 다양성 유지.
+function luckyForEmotion(emotion, i = 0) {
+  const key = String(emotion || '').toLowerCase()
+  return LUCKY_BY_EMOTION[key] || LUCKY_FALLBACK[i % LUCKY_FALLBACK.length]
+}
 
 const SCATTER = [
   { src: iconBunny,    size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
@@ -111,8 +125,9 @@ async function saveProfile() {
 const props = defineProps({
   guest: { type: Boolean, default: false },
   friendRequest: { type: Object, default: null },
+  unreadCount: { type: Number, default: 0 },   // 안 읽은 부적 수 — App의 폴링 결과를 받아 배지로 표시
 })
-const emit = defineEmits(['acceptFriend', 'rejectFriend'])
+const emit = defineEmits(['acceptFriend', 'rejectFriend', 'talismansRead'])
 
 /* ──────────── 화면 상태 ──────────── */
 const loading = ref(true)
@@ -123,7 +138,6 @@ const activeCount = ref(null)    // GET /friends/active-count (응답 형태가 
 const requests = ref([])         // GET /friends/requests
 const myCode = ref('')           // GET /me/friend-code
 const received = ref([])         // GET /talismans/received
-const unreadCount = ref(0)       // GET /talismans/unread → count
 
 /* ──────────── 토스트 ──────────── */
 const toast = ref('')
@@ -137,54 +151,57 @@ function showToast(m) {
 /* ──────────── 표시용 가공 ──────────── */
 const DECOS = ['heart', 'sparkle', 'sprout', 'spiral', 'sun', 'sparkle']
 const CARD_FILTERS = ['wobA', 'wobC', 'wobB', 'wobD', 'wobA', 'wobC']
-const ACCENT_BY_COLOR = {
-  '#ffd6e4': '#e2553e', '#d6eaff': '#4a90d9', '#fff3d6': '#e8763c',
-  '#d6f5d8': '#5aa860', '#ece6ff': '#7a64bf', '#fde8f5': '#d96cb0',
-}
-function accentFor(color) { return ACCENT_BY_COLOR[(color || '').toLowerCase()] || '#c75e28' }
 function fmtDate(iso) {
   if (!iso) return ''
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`
 }
+// 부적 카드의 원본 날짜(읽음 처리 PATCH ?date= 에 그대로 보냄). 응답 키가 유동적이라 방어적으로 읽음.
+function talismanDateKey(t) {
+  return t?.date ?? t?.createdAt ?? t?.recordDate ?? null
+}
 
-const friendCards = computed(() => friends.value.map((f, i) => ({
-  id: f.id,                                   // = 사용자 id (삭제·부적발송 대상)
-  name: f.nickname,
-  mood: f.statusMessage || '오늘도 막써장에서',
-  color: f.themeColor || '#efe9df',
-  accent: f.accentColor || '#b8a98c',
-  active: !!f.isActive,
-  deco: DECOS[i % DECOS.length],
+const friendCards = computed(() => friends.value.map((f, i) => {
   // pendingReport: 친구가 막 완성한 기록(부적 보낼 수 있음). { recordId } 객체이거나 없으면 null.
-  showReport: true,
-  recordId: f.pendingReport?.recordId ?? null,
-})))
+  // recordId가 있을 때만 부적 아이콘 노출 → 보내고 나면 목록 새로고침으로 사라진다.
+  const recordId = f.pendingReport?.recordId ?? null
+  return {
+    id: f.id,                                   // = 사용자 id (삭제·부적발송 대상)
+    name: f.nickname,
+    mood: f.statusMessage || '오늘도 막써장에서',
+    color: f.themeColor || '#efe9df',
+    accent: f.accentColor || '#b8a98c',
+    active: !!f.isActive,
+    deco: DECOS[i % DECOS.length],
+    showReport: recordId != null,
+    recordId,
+  }
+}))
 const activeFriends = computed(() => friendCards.value.filter(f => f.active))
 const activeCountDisplay = computed(() => activeCount.value ?? activeFriends.value.length)
 
-const talismanCards = computed(() => {
-  const real = received.value.map((t, i) => ({
-    id: t.id,
-    from: t.fromNickname,
-    note: t.message,
-    color: t.themeColor || '#fff3d6',
-    accent: accentFor(t.themeColor),
-    date: fmtDate(t.createdAt),
-    isRead: t.isRead,
-    image: LUCKY_IMGS[i % LUCKY_IMGS.length],
-  }))
-  // TODO: 임시 목데이터 — 확인 후 제거
-  const mock = [
-    { id: 'm1', from: '채린', note: '오늘도 잘 버텼어!', color: '#ffd6e4', accent: '#e2553e', date: '2026.06.01', isRead: true, image: luckyJoy },
-    { id: 'm2', from: '지수', note: '힘내!', color: '#d6f0ff', accent: '#3a7bd5', date: '2026.06.02', isRead: true, image: luckySadness },
-    { id: 'm3', from: '민준', note: '같이 잘 해보자', color: '#e8f5d6', accent: '#5aa860', date: '2026.06.03', isRead: true, image: luckyAnger },
-    { id: 'm4', from: '소영', note: '오늘 수고했어', color: '#fff0d6', accent: '#e8763c', date: '2026.06.04', isRead: true, image: luckyFear },
-    { id: 'm5', from: '현우', note: '잘 될 거야!', color: '#f0d6ff', accent: '#7a64bf', date: '2026.06.05', isRead: true, image: luckyDisgust },
-    { id: 'm6', from: '다은', note: '응원해!', color: '#ffe4d6', accent: '#c0392b', date: '2026.06.06', isRead: true, image: luckySurprised },
-  ]
-  return [...real, ...mock]
-})
+// 받은 부적 → 부적북 카드. 기록(날짜)별로 묶여 오고, 같은 기록에 여러 명이 보낼 수 있다.
+//   senderCount === 1 → "○○님이 부적을 보냈어요"
+//   senderCount  > 1 → "○○ 외 (N-1)명이 부적을 보냈어요"
+const talismanCards = computed(() => received.value.map((t, i) => {
+  const senderName = t.senderName ?? t.fromNickname ?? t.nickname ?? '친구'
+  const senderCount = t.senderCount ?? 1
+  const senderLabel = senderCount > 1
+    ? `${senderName} 외 ${senderCount - 1}명이 부적을 보냈어요`
+    : `${senderName}님이 부적을 보냈어요`
+  const dateKey = talismanDateKey(t)            // 읽음 처리(PATCH ?date=)에 쓰는 원본 날짜
+  const emotion = t.emotionCategory ?? t.emotion ?? null
+  return {
+    id: t.id ?? dateKey ?? i,
+    senderLabel,
+    message: t.message ?? '',
+    image: luckyForEmotion(emotion, i),         // 대표 감정 → 부적 용지
+    dateLabel: fmtDate(dateKey),
+    dateKey,
+    accent: '#c75e28',
+    isRead: t.isRead ?? t.read ?? false,
+  }
+}))
 
 /* ──────────── 로딩 ──────────── */
 function readCount(data) {
@@ -208,12 +225,6 @@ async function loadCode() {
   try { myCode.value = (await fetchFriendCode()).data?.friendCode ?? '' }
   catch { myCode.value = '' }
 }
-async function loadUnread() {
-  try {
-    const { data } = await fetchUnreadTalismans()
-    unreadCount.value = data?.count ?? (Array.isArray(data?.items) ? data.items.length : 0)
-  } catch { unreadCount.value = 0 }
-}
 async function loadReceived() {
   try { const { data } = await fetchReceivedTalismans(); received.value = Array.isArray(data) ? data : [] }
   catch { received.value = [] }
@@ -225,7 +236,7 @@ async function loadAll() {
   errorMsg.value = ''
   try {
     // 친구 목록은 핵심이라 실패하면 에러 화면, 나머지는 개별 try/catch로 조용히 처리.
-    await Promise.all([loadFriends(), loadActiveCount(), loadRequests(), loadCode(), loadUnread()])
+    await Promise.all([loadFriends(), loadActiveCount(), loadRequests(), loadCode()])
   } catch {
     errorMsg.value = '친구 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
   } finally {
@@ -379,13 +390,23 @@ async function openBook() {
   showBook.value = true
   currentSpread.value = 0
   await loadReceived()
-  // 부적북을 펼치면 안 읽은 부적을 읽음 처리하고 배지를 비운다.
-  const unread = received.value.filter(t => !t.isRead)
-  if (unread.length) {
-    await Promise.all(unread.map(t => markTalismanRead(t.id).catch(() => {})))
-    received.value = received.value.map(t => ({ ...t, isRead: true }))
-    unreadCount.value = 0
+  markSpreadRead()   // 펼쳐진 카드부터 읽음 처리
+}
+
+// 지금 펼친 스프레드(좌·우 카드)를 읽음 처리 — 카드(날짜) 단위 PATCH.
+// "카드를 열면" 읽음으로 보고, 페이지를 넘길 때마다 새로 보이는 카드도 처리한다.
+function markSpreadRead() {
+  let changed = false
+  for (const card of [leftCard.value, rightCard.value]) {
+    if (!card || card.isRead || !card.dateKey) continue
+    markTalismanReadByDate(card.dateKey).catch(() => {})
+    // 원본(received)에도 읽음 표시 → 카드 렌더가 즉시 갱신됨
+    received.value = received.value.map(t =>
+      talismanDateKey(t) === card.dateKey ? { ...t, isRead: true, read: true } : t
+    )
+    changed = true
   }
+  if (changed) emit('talismansRead')   // App이 배지(미읽음 수)를 다시 불러오도록 알림
 }
 
 /* ──────────── 친구 삭제 확인 모달 ──────────── */
@@ -407,15 +428,13 @@ async function confirmDelete() {
   }
 }
 
-const bookHalf = computed(() => Math.ceil(talismanCards.value.length / 2))
-
 /* ──────────── 부적북 페이지 ──────────── */
 const currentSpread = ref(0)
 const totalSpreads = computed(() => Math.max(1, Math.ceil(talismanCards.value.length / 2)))
 const leftCard  = computed(() => talismanCards.value[currentSpread.value * 2] ?? null)
 const rightCard = computed(() => talismanCards.value[currentSpread.value * 2 + 1] ?? null)
-function prevSpread() { if (currentSpread.value > 0) currentSpread.value-- }
-function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) currentSpread.value++ }
+function prevSpread() { if (currentSpread.value > 0) { currentSpread.value--; markSpreadRead() } }
+function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) { currentSpread.value++; markSpreadRead() } }
 </script>
 
 <template>
@@ -490,7 +509,7 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
               <SketchBox fill="#fff3d6" :radius="16" filter="wobA" :sw="2.2" style="flex-shrink: 0">
                 <button class="bk-book-img-btn" style="display:flex; flex-direction:column; align-items:center; gap:6px; padding: 14px 20px" @click="openBook">
                   <span style="position:relative; display:block">
-                    <span v-if="unreadCount" class="bk-unread">{{ unreadCount }}</span>
+                    <span v-if="props.unreadCount" class="bk-unread">{{ props.unreadCount }}</span>
                     <img :src="iconBookClosed" alt="부적북" style="width:80px; height:80px; display:block; object-fit:contain" />
                   </span>
                   <span class="hand" style="font-size: 14px; color: var(--ink)">부적북</span>
@@ -749,9 +768,9 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
                   <img v-if="leftCard?.image" :src="leftCard.image" class="bkm-lucky-img" alt="부적" />
                 </div>
                 <div v-if="leftCard" class="bkm-card-info">
-                  <div class="hand" style="font-size:18px; font-weight:700" :style="{ color: leftCard.accent }">{{ leftCard.from }}</div>
-                  <div style="font-size:13px; color:var(--ink-soft); font-weight:600">{{ leftCard.date }}</div>
-                  <div class="hand" style="font-size:15px; color:var(--ink); margin-top:2px">{{ leftCard.note }}</div>
+                  <div class="hand" style="font-size:16px; font-weight:700" :style="{ color: leftCard.accent }">{{ leftCard.senderLabel }}</div>
+                  <div style="font-size:13px; color:var(--ink-soft); font-weight:600">{{ leftCard.dateLabel }}</div>
+                  <div class="hand" style="font-size:15px; color:var(--ink); margin-top:2px">{{ leftCard.message }}</div>
                 </div>
                 <div class="bkm-page-num hand">{{ currentSpread * 2 + 1 }}</div>
               </div>
@@ -762,9 +781,9 @@ function nextSpread() { if (currentSpread.value < totalSpreads.value - 1) curren
                   <img v-if="rightCard?.image" :src="rightCard.image" class="bkm-lucky-img" alt="부적" />
                 </div>
                 <div v-if="rightCard" class="bkm-card-info">
-                  <div class="hand" style="font-size:18px; font-weight:700" :style="{ color: rightCard.accent }">{{ rightCard.from }}</div>
-                  <div style="font-size:13px; color:var(--ink-soft); font-weight:600">{{ rightCard.date }}</div>
-                  <div class="hand" style="font-size:15px; color:var(--ink); margin-top:2px">{{ rightCard.note }}</div>
+                  <div class="hand" style="font-size:16px; font-weight:700" :style="{ color: rightCard.accent }">{{ rightCard.senderLabel }}</div>
+                  <div style="font-size:13px; color:var(--ink-soft); font-weight:600">{{ rightCard.dateLabel }}</div>
+                  <div class="hand" style="font-size:15px; color:var(--ink); margin-top:2px">{{ rightCard.message }}</div>
                 </div>
                 <div class="bkm-page-num hand">{{ currentSpread * 2 + 2 }}</div>
               </div>
