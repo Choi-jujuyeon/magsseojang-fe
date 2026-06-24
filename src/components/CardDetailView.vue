@@ -1,6 +1,6 @@
 <script setup>
 // 상세보기 — 세션 분석 리포트 (손그림 낙서 스타일)
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import SketchBox from './SketchBox.vue'
 import SketchButton from './SketchButton.vue'
 import { NODE_TYPES, ACTIONS } from '../data/demo.js'
@@ -9,6 +9,9 @@ const emit = defineEmits(['close', 'bookmark'])
 
 const scrollEl = ref(null)
 const starred = ref(false)
+
+onMounted(() => { document.body.style.overflow = 'hidden' })
+onUnmounted(() => { document.body.style.overflow = '' })
 
 /* Node 유형 비율 */
 const NODE_RATIO = [
@@ -60,6 +63,15 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
   <div class="modal-bg" @click="emit('close')">
     <div class="detail-wrap" @click.stop>
       <button class="dt-close hand" @click="emit('close')">✕</button>
+      <!-- 북마크 — 모달 오른쪽 가장자리에 걸침 -->
+      <button class="dt-star dt-bookmark-tab" :class="{ on: starred }" @click.stop="starred = !starred; if (starred) emit('bookmark')">
+        <svg width="32" height="46" viewBox="0 0 24 36" fill="none">
+          <path d="M3 0 L21 0 Q23 0 23 2 L23 35 L12 27 L1 35 L1 2 Q1 0 3 0 Z"
+            :fill="starred ? '#e8763c' : 'var(--card)'"
+            :stroke="starred ? '#e8763c' : '#3f372c'"
+            stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      </button>
       <div class="detail-modal">
       <div class="dm-border" />
 
@@ -67,20 +79,12 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
         <div class="dt-in">
 
           <!-- ⓪ 분석 리포트 타이틀 -->
-          <div style="position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 4px; gap: 6px">
+          <div style="display: flex; justify-content: center; margin-bottom: 4px">
             <SketchBox fill="var(--card)" :radius="18" filter="wobB" :sw="2.4" style="display: inline-flex">
               <div class="dt-titlebar">
                 <span class="hand dt-report-label">분석 리포트</span>
               </div>
             </SketchBox>
-            <button class="dt-star" :class="{ on: starred }" @click.stop="starred = !starred; if (starred) emit('bookmark')">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2 L14.9 9.1 L22.5 9.7 L17 14.5 L18.7 22 L12 18 L5.3 22 L7 14.5 L1.5 9.7 L9.1 9.1 Z"
-                  :fill="starred ? '#e8763c' : 'none'"
-                  :stroke="starred ? '#e8763c' : '#b8a98c'"
-                  stroke-width="1.8" stroke-linejoin="round"/>
-              </svg>
-            </button>
           </div>
 
           <!-- ① 헤더 카드 — 타이틀 + Node 유형 비율(좌) / 핵심 트리거(우) -->
@@ -242,6 +246,7 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
   max-height: calc(100% - 32px);
   display: flex; flex-direction: column;
   animation: popIn .3s cubic-bezier(.2,.8,.3,1.2) both;
+  overflow: visible;
 }
 .detail-modal {
   position: relative;
@@ -270,11 +275,15 @@ const TL_TYPES = { fact: NODE_TYPES.fact, interpretation: NODE_TYPES.interpretat
   font-size: 28px; font-weight: 700; color: var(--ink);
 }
 .dt-star {
-  background: none; border: none; cursor: pointer; padding: 4px; line-height: 0;
+  background: none; border: none; cursor: pointer; padding: 0; line-height: 0;
   transition: transform .15s;
 }
-.dt-star:hover { transform: scale(1.15); }
+.dt-star:hover { transform: scale(1.08); }
 .dt-star.on svg path { filter: drop-shadow(0 0 4px rgba(232,118,60,.4)); }
+.dt-bookmark-tab {
+  position: absolute; top: 0px; right: 50px; z-index: 10;
+  filter: drop-shadow(1px 2px 3px rgba(0,0,0,0.2));
+}
 
 .dt-close {
   position: absolute; top: -19px; right: -19px; z-index: 10;

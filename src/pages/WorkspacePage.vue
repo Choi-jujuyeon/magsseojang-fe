@@ -5,7 +5,6 @@ import SketchBox from '../components/SketchBox.vue'
 import SketchButton from '../components/SketchButton.vue'
 import ScatterBg from '../components/ScatterBg.vue'
 import Doodles from '../components/Doodles.vue'
-import ResultChat from '../components/ResultChat.vue'
 import mainPen2 from '../assets/MSJ-character/mainPen2.png'
 import mainPen from '../assets/MSJ-character/mainPen.png'
 import iconSun from '../assets/MSJ-icon/sun.png'
@@ -62,28 +61,18 @@ const counts = computed(() => {
 })
 
 const SCATTER = [
-  // 상단
-  { src: iconSun,        size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
-  { src: iconCrown,      size: 84,  x: '42%', y: '2%',  rot: 5,   op: 0.8  },
-  { src: iconCloud,      size: 164, x: '60%', y: '2%',  rot: 0,   op: 0.85 },
-  { src: iconStar,       size: 94,  x: '80%', y: '8%',  rot: 12,  op: 0.85 },
-  // 중상단
-  { src: iconHeart,      size: 78,  x: '10%', y: '18%', rot: -10, op: 0.8  },
-  { src: iconCat,        size: 92,  x: '72%', y: '16%', rot: -6,  op: 0.8  },
-  { src: iconSparkle,    size: 70,  x: '30%', y: '22%', rot: 0,   op: 0.75 },
-  // 중단
-  { src: iconFlower,     size: 90,  x: '86%', y: '38%', rot: 6,   op: 0.8  },
-  { src: iconMusic,      size: 84,  x: '4%',  y: '42%', rot: 5,   op: 0.75 },
-  { src: iconCandy,      size: 80,  x: '55%', y: '44%', rot: -14, op: 0.8  },
-  // 중하단
-  { src: iconButterfly,  size: 106, x: '74%', y: '58%', rot: 8,   op: 0.8  },
-  { src: iconRainbow,    size: 134, x: '12%', y: '62%', rot: -4,  op: 0.8  },
-  { src: iconWatermelon, size: 90,  x: '88%', y: '68%', rot: -8,  op: 0.8  },
-  // 하단
-  { src: iconSun,        size: 80,  x: '45%', y: '76%', rot: 10,  op: 0.75 },
-  { src: iconStar,       size: 72,  x: '6%',  y: '82%', rot: -8,  op: 0.75 },
-  { src: iconHeart,      size: 66,  x: '78%', y: '84%', rot: 12,  op: 0.75 },
-  { src: iconCloud,      size: 110, x: '28%', y: '90%', rot: 0,   op: 0.7  },
+  { src: iconSun,       size: 100, x: '3%',  y: '2%',  rot: -8,  op: 0.9  },
+  { src: iconCrown,     size: 80,  x: '40%', y: '1%',  rot: 5,   op: 0.8  },
+  { src: iconCloud,     size: 130, x: '58%', y: '1%',  rot: 0,   op: 0.85 },
+  { src: iconStar,      size: 80,  x: '82%', y: '5%',  rot: 12,  op: 0.85 },
+  { src: iconHeart,     size: 72,  x: '6%',  y: '30%', rot: -10, op: 0.8  },
+  { src: iconCat,       size: 88,  x: '74%', y: '22%', rot: -6,  op: 0.8  },
+  { src: iconFlower,    size: 86,  x: '88%', y: '48%', rot: 6,   op: 0.8  },
+  { src: iconMusic,     size: 78,  x: '3%',  y: '58%', rot: 5,   op: 0.75 },
+  { src: iconCandy,     size: 76,  x: '50%', y: '60%', rot: -14, op: 0.8  },
+  { src: iconButterfly, size: 96,  x: '76%', y: '68%', rot: 8,   op: 0.8  },
+  { src: iconRainbow,   size: 110, x: '8%',  y: '72%', rot: -4,  op: 0.8  },
+  { src: iconWatermelon,size: 84,  x: '86%', y: '80%', rot: -8,  op: 0.8  },
 ]
 
 let loadIv, loadT
@@ -102,22 +91,21 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
 </script>
 
 <template>
-  <div class="screen-anim" style="position: relative; display: flex; flex-direction: column; height: calc(100vh - 132px); overflow: hidden">
-    <ScatterBg :items="SCATTER" full-width />
+  <div class="screen-anim" style="position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden">
+    <!-- 뷰포트 전체에 퍼지는 scatter (fixed로 main-in 제약 탈출) -->
+    <div style="position: fixed; top: 132px; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; z-index: 0">
+      <ScatterBg :items="SCATTER" />
+    </div>
 
-    <div style="position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; max-width: 720px; width: 100%; margin: 0 auto">
-      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px; padding-top: 4px">
-        <Doodles type="pencil" :size="28" color="#e8763c" />
-        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; white-space: nowrap">새로 쓰기</h1>
-        <div style="flex: 1" />
-        <SketchButton v-if="phase === 'result'" fill="#e8763c" stroke="#3f372c" color="#fff" :radius="14" :sw="2.2" filter="wobB" @click="emit('end'); phase = 'input'; popNode = null">대화 종료하기</SketchButton>
+    <div style="position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 44px 20px; box-sizing: border-box">
+      <div style="position: relative; z-index: 1; margin-bottom: 6px; flex-shrink: 0; display: flex; align-items: flex-end; justify-content: space-between">
+        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">새로 쓰기</h1>
       </div>
 
-
       <!-- 결과 영역 -->
-      <div style="flex: 1 1 auto; min-height: calc(40vh - 80px); display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
+      <div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
         <!-- 대기 (실선 박스) -->
-        <div v-if="phase === 'input' || phase === 'questions'" style="position: relative; border-radius: 22px; min-height: 260px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px">
+        <div v-if="phase === 'input' || phase === 'questions'" style="position: relative; border-radius: 22px; min-height: 360px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px">
           <div style="position: absolute; inset: 0; border: 2.5px solid var(--line); border-radius: 22px; background: #fffaf055; filter: url(#wobC)" />
           <div style="position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center">
             <div class="float"><img :src="mainPen2" width="110" height="110" style="display:block;object-fit:contain" /></div>
@@ -251,10 +239,7 @@ const submit = () => { if (valid.value) phase.value = 'questions' }
             <div style="display: flex; justify-content: flex-end; margin-top: 16px">
               <SketchButton fill="#e8763c" stroke="#3f372c" color="#fff" :radius="14" :sw="2.2" filter="wobB" @click="emit('end'); phase = 'input'; popNode = null">대화 종료하기</SketchButton>
             </div>
-          </div>
-
-          <!-- 흐름 이어가기 채팅 -->
-          <ResultChat :guest="guest" />
+          </div><!-- 결과 전체 박스 닫힘 -->
         </div>
       </div>
 

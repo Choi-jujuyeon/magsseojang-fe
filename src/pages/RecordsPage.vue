@@ -78,6 +78,10 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
 <template>
   <div class="screen-anim" style="position: relative; min-height: calc(100vh - 130px);">
     <ScatterBg :items="SCATTER" full-width />
+    <!-- 페이지 제목 -->
+    <div style="position: relative; z-index: 1; margin-bottom: 20px">
+      <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">내 기록</h1>
+    </div>
     <!-- 상단: 오늘의 기분 (30%) + 이만큼만 해볼까요 (70%) -->
     <div class="rec-top" style="margin-bottom: 28px; display: flex; gap: 16px; align-items: stretch; position: relative; z-index: 1">
       <!-- 오늘의 기분 -->
@@ -118,7 +122,7 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
                   </SketchBox>
                 </div>
                 <div style="flex: 1">
-                  <p class="hand" style="font-size: 20px; margin: 0; line-height: 1.25">{{ a.title }}</p>
+                  <p class="hand" :style="{ fontSize: '20px', margin: '0', lineHeight: '1.25', textDecoration: checked[a.i] ? 'line-through' : 'none', color: checked[a.i] ? 'var(--ink-soft)' : 'var(--ink)' }">{{ a.title }}</p>
                   <p style="font-size: 12.5px; color: var(--ink-soft); margin: 3px 0 0; line-height: 1.5; font-weight: 500">{{ a.desc }}</p>
                 </div>
                 <span class="mssj-check-icon" :class="{ checked: checked[a.i] }">
@@ -131,10 +135,10 @@ const ACT_FILTERS = ['wobA', 'wobB', 'wobC']
       </div>
     </div>
 
-    <!-- 내 낙서장 -->
+    <!-- 내 막써장 -->
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: relative; z-index: 1">
-      <h1 class="hand" style="font-size: clamp(30px, 3.4vw, 40px); margin: 0">내 낙서장</h1>
-      <span style="font-size: 14px; color: var(--ink-soft); font-weight: 600">· 모두 {{ cards.length }}장</span>
+      <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">내 막써장</h1>
+      <span style="font-size: 14px; color: var(--ink-soft); font-weight: 600; align-self: flex-end; margin-bottom: 4px">· 모두 {{ cards.length }}장</span>
       <div style="margin-left: auto; display: flex; gap: 8px">
         <button
           v-for="[k, lb] in [['all', '전체'], ['book', '북마크']]" :key="k"
