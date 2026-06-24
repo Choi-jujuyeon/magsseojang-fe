@@ -16,6 +16,7 @@ import music from '../assets/MSJ-icon/music.png'
 import cat from '../assets/MSJ-icon/cat.png'
 import crown from '../assets/MSJ-icon/crown.png'
 import watermelon from '../assets/MSJ-icon/watermelon.png'
+import spring from '../assets/MSJ-icon/Group-spring-bigger.png'
 
 const SCATTER = [
   { src: sun,         size: 124, x: '5%',  y: '7%',  rot: -8,  op: 0.9 },
@@ -36,6 +37,7 @@ const SCATTER = [
 
 <template>
   <div class="screen-anim" style="flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+    <div class="splash-spring" :style="{ backgroundImage: `url(${spring}), linear-gradient(to bottom, var(--paper-2) 40%, var(--paper) 40%)` }" />
     <ScatterBg :items="SCATTER" />
     <div style="position: relative; z-index: 2; text-align: center; display: flex; flex-direction: column; align-items: center">
       <div style="animation: popIn .6s cubic-bezier(.2,.8,.3,1.2) both">
@@ -60,3 +62,16 @@ const SCATTER = [
     </div>
   </div>
 </template>
+
+<style scoped>
+.splash-spring {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 70px;
+  background-repeat: no-repeat;
+  background-size: 2560px auto;
+  background-position: left center;
+  pointer-events: none;
+  z-index: 1;
+}
+</style>

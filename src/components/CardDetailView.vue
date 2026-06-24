@@ -1,6 +1,6 @@
 <script setup>
 // 상세보기 — 실제 Flow 상세 데이터 기반 분석 리포트
-import { computed, ref } from "vue";
+import { computed, ref, onMounted, onUnmounted } from "vue";
 import SketchBox from "./SketchBox.vue";
 import SketchButton from "./SketchButton.vue";
 import { NODE_TYPES, ACTIONS } from "../data/demo.js";
@@ -12,6 +12,9 @@ const props = defineProps({
 const emit = defineEmits(["close", "bookmark"]);
 
 const scrollEl = ref(null);
+
+onMounted(() => { document.body.style.overflow = 'hidden' })
+onUnmounted(() => { document.body.style.overflow = '' })
 
 const starred = computed(() => props.flow.bookmarked ?? false);
 
