@@ -21,6 +21,7 @@ import music from '../assets/MSJ-icon/music.png'
 import cat from '../assets/MSJ-icon/cat.png'
 import crown from '../assets/MSJ-icon/crown.png'
 import watermelon from '../assets/MSJ-icon/watermelon.png'
+import spring from '../assets/MSJ-icon/Group-spring-bigger.png'
 
 const SCATTER = [
   { src: sun,         size: 124, x: '5%',  y: '7%',  rot: -8,  op: 0.9 },
@@ -75,6 +76,7 @@ async function submit() {
   <div class="screen-anim login-split">
     <!-- 왼쪽: 스플래시 카피 (팝인 루프) -->
     <div class="login-splash">
+      <div class="login-topbar" :style="{ backgroundImage: `url(${spring}), linear-gradient(to bottom, var(--paper-2) 40%, var(--paper) 40%)` }" />
       <ScatterBg :items="SCATTER" />
       <div style="position: relative; z-index: 2; text-align: center; display: flex; flex-direction: column; align-items: center">
         <div class="float" style="animation: mssjPopCycle 4s cubic-bezier(.2,.8,.3,1.2) infinite">
@@ -159,11 +161,24 @@ async function submit() {
 
 <style scoped>
 .login-split {
+  position: relative;        /* 스프링 오버레이의 기준 */
   flex: 1;
   display: flex;
   flex-direction: row;
   align-items: stretch;
   min-height: 100%;
+}
+.login-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 70px;                   /* 헤더 높이 */
+  background-repeat: no-repeat;    /* 이미지 하나만 사용 */
+  background-size: 2560px auto;    /* 2560px 기준 고정 — 화면 줄여도 안 줄고 잘림 */
+  background-position: left center;
+  z-index: 5;
+  pointer-events: none;
 }
 .login-splash {
   flex: 1 1 0%;

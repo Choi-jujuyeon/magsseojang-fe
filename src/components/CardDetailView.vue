@@ -1,6 +1,6 @@
 <script setup>
 // 상세보기 — 세션 분석 리포트 (손그림 낙서 스타일)
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import SketchBox from './SketchBox.vue'
 import SketchButton from './SketchButton.vue'
 import { NODE_TYPES, ACTIONS } from '../data/demo.js'
@@ -9,6 +9,9 @@ const emit = defineEmits(['close', 'bookmark'])
 
 const scrollEl = ref(null)
 const starred = ref(false)
+
+onMounted(() => { document.body.style.overflow = 'hidden' })
+onUnmounted(() => { document.body.style.overflow = '' })
 
 /* Node 유형 비율 */
 const NODE_RATIO = [

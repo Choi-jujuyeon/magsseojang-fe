@@ -5,6 +5,7 @@ import SketchBox from './SketchBox.vue'
 import SketchButton from './SketchButton.vue'
 import Doodles from './Doodles.vue'
 import mainPen from '../assets/MSJ-character/mainPen.png'
+import spring from '../assets/MSJ-icon/Group-spring-bigger.png'
 
 const props = defineProps({
   route: String,
@@ -22,15 +23,6 @@ const NAV = [
   { key: 'community', label: '커뮤니티', ico: 'spark' },
 ]
 
-/* 사이드바 빠른 던지기 */
-const sideText = ref('')
-const sideValid = computed(() => sideText.value.trim().length >= 6)
-function sideSubmit() {
-  if (!sideValid.value) return
-  emit('quickThrow', sideText.value.trim())
-  sideText.value = ''
-}
-
 /* 알림 드롭다운 */
 const showNotif = ref(false)
 const notifCount = computed(() => (props.incomingTalisman ? 1 : 0) + (props.friendRequest ? 1 : 0))
@@ -39,28 +31,24 @@ function closeNotif() { showNotif.value = false }
 
 <template>
   <div class="shell">
-    <div class="topbar">
-      <div class="brand" @click="emit('setRoute', 'dash')">
-        <img :src="mainPen" width="40" height="40" style="display:block;object-fit:contain" />
-        <span class="bt">막써장</span>
-      </div>
-      <div class="tb-spacer" />
-      <div v-if="guest" class="tb-pill tb-guest" @click="emit('logout')">로그인</div>
-      <div v-else class="tb-greet hand">
-        <b>{{ userName || '막써' }}</b>님, 어서오세요
-      </div>
-      <div class="tb-pill" @click="emit('setRoute', 'settings')">
-        <SketchBox fill="#fff3d6" :radius="40" filter="wobA" :sw="2.2" style="width: 40px; height: 40px">
-          <div style="display: flex; align-items: center; justify-content: center; height: 40px">
-            <Doodles type="blob" :size="28" />
-          </div>
-        </SketchBox>
-      </div>
-    </div>
+    <!-- 맨 위: 스프링 스트립 (로그인 페이지와 동일) -->
+    <div class="topbar-spring" :style="{ backgroundImage: `url(${spring}), linear-gradient(to bottom, var(--paper-2) 40%, var(--paper) 40%)` }" />
 
-    <!-- 네비게이션 바 -->
+    <!-- 네비게이션 바 (브랜드 · 메뉴 · 알림/로그인/프로필) -->
     <div class="nav-bar">
       <div class="tb-center">
+        <!-- 왼쪽: 브랜드 -->
+        <div class="brand" @click="emit('setRoute', 'dash')">
+          <img :src="mainPen" width="54" height="54" style="display:block;object-fit:contain" />
+          <span class="bt hand" style="position:relative">
+            막써장
+            <svg style="position:absolute;left:0;bottom:-6px;width:100%;overflow:visible" viewBox="0 0 80 6" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 4 Q20 1 40 3.5 Q60 6 78 2" stroke="#e8763c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            </svg>
+          </span>
+        </div>
+
+        <!-- 가운데: 네비 메뉴 -->
         <nav class="tb-nav">
           <div
             v-for="n in NAV" :key="n.key"
@@ -68,7 +56,9 @@ function closeNotif() { showNotif.value = false }
             @click="emit('setRoute', n.key)"
           >{{ n.label }}</div>
         </nav>
-        <div v-if="notifCount" style="position: relative" @mouseleave="closeNotif">
+
+        <!-- 네비 필 바로 옆: 알림 -->
+        <div v-if="notifCount" class="tb-notif-wrap" @mouseleave="closeNotif">
           <button class="tb-notif-btn" @click="showNotif = !showNotif">
             <svg width="20" height="20" viewBox="0 0 40 40" fill="none">
               <path d="M20 6 Q28 6 30 16 L32 28 L8 28 L10 16 Q12 6 20 6 Z" stroke="#3f372c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -100,6 +90,20 @@ function closeNotif() { showNotif.value = false }
           </div>
           <div v-if="showNotif" style="position:fixed; inset:0; z-index:49" @click="closeNotif" />
         </div>
+
+        <!-- 오른쪽: 로그인/인사 · 프로필 -->
+        <div class="tb-right">
+          <div v-if="guest" class="tb-pill tb-guest" @click="emit('logout')">로그인</div>
+          <div v-else class="tb-greet hand"><b>{{ userName || '막써' }}</b>님, 어서오세요</div>
+
+          <div class="tb-pill" @click="emit('setRoute', 'settings')">
+            <SketchBox fill="#fff3d6" :radius="40" filter="wobA" :sw="2.2" style="width: 52px; height: 52px">
+              <div style="display: flex; align-items: center; justify-content: center; height: 52px">
+                <Doodles type="blob" :size="36" />
+              </div>
+            </SketchBox>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -129,18 +133,36 @@ function closeNotif() { showNotif.value = false }
 </template>
 
 <style scoped>
+/* 맨 위 스프링 스트립 — 로그인 페이지와 동일 설정(2560px 기준 고정, 화면 줄여도 잘림) */
+.topbar-spring {
+  flex-shrink: 0;
+  height: 70px;
+  background-repeat: no-repeat;
+  background-size: 2560px auto;
+  background-position: left center;
+}
+
 /* 네비게이션 바 */
 .nav-bar {
   flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  height: 54px; padding: 0 24px;
-  background: var(--paper-2); border-bottom: 2px solid var(--line);
+  height: 62px; padding: 0 24px;
+  background: var(--paper);   /* 아래 콘텐츠와 같은 색 — 이어지게 (구분선 제거) */
   position: relative; z-index: 15; overflow: visible;
 }
 .tb-center {
-  display: flex; align-items: center; width: 100%;
+  display: flex; align-items: center; gap: 14px; width: 100%;
 }
-.tb-center nav { flex: 1; display: flex; justify-content: center; }
+/* 가운데 pill은 내용만큼만, 양옆을 균등하게 늘려 중앙 정렬 */
+.tb-center nav { flex: 0 0 auto; display: flex; justify-content: center; }
+.tb-center .brand { flex: 1 1 0; }
+
+/* 브랜드 색상 — 밝은 배경에 맞게 (네이비 바 시절 흰색 → 어두운 잉크) */
+.nav-bar .brand .bt { color: var(--ink); font-size: 38px; }
+
+/* 오른쪽 그룹: 알림 · 로그인/인사 · 프로필 */
+.tb-right { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 1 1 0; }
+.tb-notif-wrap { position: relative; display: flex; align-items: center; }
 
 /* 알림 버튼 */
 .tb-notif-btn {
@@ -193,26 +215,31 @@ function closeNotif() { showNotif.value = false }
 .tb-fr-accept { background: #5aa860; color: #fff; border-color: #5aa860; }
 .tb-fr-reject { background: transparent; color: var(--ink-soft); }
 
-/* 네비 pill */
+/* 네비 메뉴 — pill로 감싸기 */
 .tb-nav {
-  display: flex; align-items: center; gap: 16px;
+  display: flex; align-items: center; gap: 4px;
+  background: var(--card);
+  border: 2.4px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 7px;
 }
 .tb-nav-item {
-  font-size: 18px; color: var(--ink-soft);
-  padding: 8px 52px; cursor: pointer;
-  transition: color .15s; white-space: nowrap;
+  font-size: 17px; color: var(--ink-soft);
+  padding: 7px 26px; cursor: pointer; border-radius: 999px;
+  transition: color .15s, background .15s; white-space: nowrap;
   font-weight: 700;
 }
 .tb-nav-item:hover { color: var(--ink); }
 .tb-nav-item.on {
-  color: #3f372c;
-  border-bottom: 3px solid #3f372c;
+  color: #fff;
+  background: #3f372c;
 }
 .tb-greet {
-  color: #fff; font-size: 18px; margin-right: 14px; white-space: nowrap;
-  opacity: .95;
+  color: var(--ink-soft); font-size: 22px; white-space: nowrap;
 }
-.tb-greet b { color: #ffd98a; font-weight: 700; }
+.tb-greet b { color: #e8763c; font-weight: 700; }
+/* 게스트 로그인 pill — 밝은 배경에 맞게 (전역 .tb-guest 흰색 계열 덮어쓰기) */
+.tb-guest { color: #e8763c !important; font-size: 20px; }
 @media (max-width: 560px) {
   .tb-greet { display: none; }
 }
