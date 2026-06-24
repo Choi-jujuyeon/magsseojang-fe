@@ -20,6 +20,16 @@ import iconTree from '../assets/MSJ-icon/tree.png'
 import PatLoop from '../components/PatLoop.vue'
 import PatEmotion from '../components/PatEmotion.vue'
 import PatType from '../components/PatType.vue'
+import { computed } from 'vue'
+
+const DAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일']
+const todayLabel = computed(() => {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}. ${m}. ${day} ${DAYS[d.getDay()]}`
+})
 
 const SCATTER = [
   { src: iconDucky,    size: 124, x: '5%',  y: '3%',  rot: -8,  op: 0.9  },
@@ -48,13 +58,9 @@ const emit = defineEmits(['new'])
 <template>
   <div class="screen-anim" style="position: relative; min-height: calc(100vh - 130px);">
     <ScatterBg :items="SCATTER" full-width />
-    <div style="position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px">
-      <div>
-        <div style="font-size: 14px; color: var(--ink-soft); font-weight: 600">2026. 05. 20 화요일</div>
-        <h1 class="hand" style="font-size: clamp(34px, 4vw, 46px); margin: 4px 0 0; line-height: 1.1">
-          안녕, 오늘은 어떤 생각이 엉켰어요?
-        </h1>
-      </div>
+    <div style="position: relative; z-index: 1; margin-bottom: 6px">
+      <div style="font-size: 13px; color: var(--ink-soft); font-weight: 600; font-family: var(--hand); letter-spacing: 0.08em">{{ todayLabel }}</div>
+      <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">대시보드</h1>
     </div>
 
     <!-- 히어로 CTA -->

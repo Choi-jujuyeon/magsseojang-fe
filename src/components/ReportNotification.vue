@@ -15,18 +15,14 @@ const CLOUD = 'M28 66 Q11 66 13 50 Q9 34 27 35 Q27 17 47 21 Q57 9 68 21 Q88 14 9
 <template>
   <button class="rn" @click.stop="emit('click')" type="button">
     <span class="rn-cloud">
-      <svg width="103" height="101" viewBox="0 -36 180 176" aria-hidden="true">
+      <svg width="132" height="101" viewBox="0 -36 230 176" aria-hidden="true">
         <g filter="url(#wobC)">
-          <!-- ① 첫 방울 (가장 작음 · 이름 끝, 아래쪽) -->
-          <g transform="translate(6,117) scale(0.12)">
-            <path class="rn-line" :d="CLOUD" fill="#fffaf0" stroke="#3f372c" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
-          </g>
-          <!-- ② 둘째 방울 (조금 더 큼 · 작은 방울 위로 한 칸) -->
-          <g transform="translate(39,78) scale(0.19)">
+          <!-- ② 방울 -->
+          <g transform="translate(105,70) scale(0.19)">
             <path class="rn-line" :d="CLOUD" fill="#fffaf0" stroke="#3f372c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
           </g>
-          <!-- ③ 큰 생각 구름 (가장 높은 곳, 위로 쌓임) -->
-          <g transform="translate(55,-23) scale(1.0)">
+          <!-- ③ 큰 생각 구름 -->
+          <g transform="translate(108,-23) scale(1.0)">
             <path class="rn-line" :d="CLOUD" fill="#fffaf0" stroke="#3f372c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
           </g>
         </g>
@@ -48,7 +44,7 @@ const CLOUD = 'M28 66 Q11 66 13 50 Q9 34 27 35 Q27 17 47 21 Q57 9 68 21 Q88 14 9
 /* 구름 묶음: 등장 + 둥실둥실 */
 .rn-cloud {
   position: relative; display: inline-block;
-  transform-origin: 64% 31%;
+  transform-origin: 73% 31%;
   animation:
     rnAppear .5s cubic-bezier(.2,.8,.3,1.4) both,
     rnBob 4s ease-in-out 0.5s infinite;
@@ -65,7 +61,7 @@ const CLOUD = 'M28 66 Q11 66 13 50 Q9 34 27 35 Q27 17 47 21 Q57 9 68 21 Q88 14 9
 
 /* 부적 — 큰 구름 중앙 */
 .rn-talisman {
-  position: absolute; left: 64%; top: 31%;
+  position: absolute; left: 73%; top: 31%;
   transform: translate(-50%, -50%);
   transform-origin: center bottom;
   line-height: 0;
@@ -73,7 +69,7 @@ const CLOUD = 'M28 66 Q11 66 13 50 Q9 34 27 35 Q27 17 47 21 Q57 9 68 21 Q88 14 9
 
 /* 손글씨 힌트 — 구름 아래, 평소 숨김 */
 .rn-hint {
-  position: absolute; bottom: 86%; top: auto; left: 64%;
+  position: absolute; bottom: 86%; top: auto; left: 73%;
   transform: translateX(-50%) rotate(-2deg);
   white-space: nowrap; font-size: 13px; color: var(--ink);
   background: #fff3d6; padding: 3px 9px; border-radius: 12px;

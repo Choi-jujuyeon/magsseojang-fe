@@ -22,7 +22,7 @@ import SettingsPage from "./pages/SettingsPage.vue";
 import { PAST_CARDS } from "./data/demo.js";
 import { useAuthStore } from "./stores/auth";
 import { logout as logoutApi } from "./api/auth";
-import { sendHeartbeat } from "./api/community";
+import { sendHeartbeat, fetchFriendRequests, acceptFriendRequest, rejectFriendRequest } from "./api/community";
 
 const auth = useAuthStore();
 
@@ -49,6 +49,38 @@ function acceptFriend(req) {
   friendRequest.value = null;
 }
 const revealing = ref(false);
+async function handleSidebarAccept(req) {
+  if (req?.id) {
+    try {
+      await acceptFriendRequest(req.id);
+    } catch {
+      /* 실패해도 상태 정리 */
+    }
+  }
+  acceptFriend(req);
+  loadFriendRequests();
+}
+async function handleSidebarReject(req) {
+  if (req?.id) {
+    try {
+      await rejectFriendRequest(req.id);
+    } catch {
+      /* 실패해도 상태 정리 */
+    }
+  }
+  friendRequest.value = null;
+  loadFriendRequests();
+}
+async function loadFriendRequests() {
+  if (guest.value || !auth.isAuthenticated) return;
+  try {
+    const { data } = await fetchFriendRequests();
+    const list = Array.isArray(data) ? data : [];
+    friendRequest.value = list.length > 0 ? { id: list[0].id, from: list[0].requesterNickname } : null;
+  } catch {
+    friendRequest.value = null;
+  }
+}
 function checkTalisman() {
   route.value = "community";
   revealing.value = true;
@@ -84,6 +116,7 @@ onMounted(() => {
     screen.value = "app";
     route.value = "dash";
     startHeartbeat();
+    loadFriendRequests();
     return;
   }
   splashTimer = setTimeout(() => {
@@ -127,11 +160,13 @@ function login() {
 }
 function emailLogin(user) {
   // LoginPage가 /user/me 응답(user 객체)을 넘겨줌
+
   guest.value = false;
   userName.value = user?.nickname || "";
   screen.value = "app";
   route.value = "dash";
   startHeartbeat();
+  loadFriendRequests();
 }
 function signupDone(payload) {
   // 가입 직후 토큰 발급 없음 → 로그인 페이지로 (이메일 프리필)
@@ -286,13 +321,22 @@ async function handleDeleteFlow(card) {
       @logout="guest ? (screen = 'login') : (route = 'settings')"
       @quick-throw="quickThrow"
       @check-talisman="checkTalisman"
-      @accept-friend="acceptFriend"
-      @reject-friend="friendRequest = null"
+      @accept-friend="handleSidebarAccept"
+      @reject-friend="handleSidebarReject"
     >
       <DashboardPage v-if="route === 'dash'" :guest="guest" @new="route = 'workspace'" />
       <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" @end="detailOpen = true" />
-      <RecordsPage v-else-if="route === 'records'" :key="recordsReloadKey" :cards="cards" @open-card="openCard = $event" />
-      <CommunityPage v-else-if="route === 'community'" :guest="guest" />
+      <RecordsPage v-else-if="route === 'records'" :key="recordsReloadKey" @open-card="openCard = $event" />
+      <CommunityPage
+        v-else-if="route === 'community'"
+        :guest="guest"
+        :friend-request="friendRequest"
+        @accept-friend="
+          acceptFriend($event);
+          loadFriendRequests();
+        "
+        @reject-friend="loadFriendRequests()"
+      />
       <SettingsPage v-else-if="route === 'settings'" :guest="guest" @logout="logout" />
     </AppShell>
 

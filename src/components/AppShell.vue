@@ -30,6 +30,11 @@ function sideSubmit() {
   emit('quickThrow', sideText.value.trim())
   sideText.value = ''
 }
+
+/* 알림 드롭다운 */
+const showNotif = ref(false)
+const notifCount = computed(() => (props.incomingTalisman ? 1 : 0) + (props.friendRequest ? 1 : 0))
+function closeNotif() { showNotif.value = false }
 </script>
 
 <template>
@@ -53,6 +58,51 @@ function sideSubmit() {
       </div>
     </div>
 
+    <!-- 네비게이션 바 -->
+    <div class="nav-bar">
+      <div class="tb-center">
+        <nav class="tb-nav">
+          <div
+            v-for="n in NAV" :key="n.key"
+            class="tb-nav-item hand" :class="{ on: route === n.key }"
+            @click="emit('setRoute', n.key)"
+          >{{ n.label }}</div>
+        </nav>
+        <div v-if="notifCount" style="position: relative" @mouseleave="closeNotif">
+          <button class="tb-notif-btn" @click="showNotif = !showNotif">
+            <svg width="20" height="20" viewBox="0 0 40 40" fill="none">
+              <path d="M20 6 Q28 6 30 16 L32 28 L8 28 L10 16 Q12 6 20 6 Z" stroke="#3f372c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M16 28 Q16 33 20 33 Q24 33 24 28" stroke="#3f372c" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+            <span class="tb-notif-badge">{{ notifCount }}</span>
+          </button>
+          <div v-if="showNotif" class="tb-notif-drop">
+            <div class="tb-notif-arrow" />
+            <div v-if="incomingTalisman" class="tb-notif-item" @click="emit('checkTalisman'); closeNotif()">
+              <div class="tb-notif-ico"><Doodles type="talisman" :size="30" /></div>
+              <div>
+                <div class="hand" style="font-size:15px; line-height:1.2">부적이 도착했어요!</div>
+                <div style="font-size:12px; color:var(--ink-soft); font-weight:600; margin-top:2px">{{ incomingTalisman.from }}님이 보냈어요</div>
+                <div class="hand tb-notif-cta">부적 확인하기 →</div>
+              </div>
+            </div>
+            <div v-if="friendRequest" class="tb-notif-item">
+              <div class="tb-notif-ico"><Doodles type="heart" :size="30" color="#e8763c" /></div>
+              <div style="flex:1">
+                <div class="hand" style="font-size:15px; line-height:1.2">친구 요청이 왔어요!</div>
+                <div style="font-size:12px; color:var(--ink-soft); font-weight:600; margin-top:2px"><b style="color:var(--ink)">{{ friendRequest.from }}</b>님이 보냈어요</div>
+                <div style="display:flex; gap:6px; margin-top:8px">
+                  <button class="tb-fr-btn tb-fr-accept hand" @click="emit('acceptFriend', friendRequest); closeNotif()">수락</button>
+                  <button class="tb-fr-btn tb-fr-reject hand" @click="emit('rejectFriend', friendRequest); closeNotif()">거절</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-if="showNotif" style="position:fixed; inset:0; z-index:49" @click="closeNotif" />
+        </div>
+      </div>
+    </div>
+
     <!-- 모바일 네비 (<900px) -->
     <div class="mobile-nav">
       <div
@@ -69,75 +119,6 @@ function sideSubmit() {
     </div>
 
     <div class="shell-body">
-      <aside class="sidebar">
-        <div class="sb-label">메뉴</div>
-        <div
-          v-for="n in NAV" :key="n.key"
-          class="nav-item" :class="{ on: route === n.key }"
-          @click="emit('setRoute', n.key)"
-        >
-          <span v-if="route === n.key" style="position: relative; display: inline-flex">
-            <span style="position: absolute; inset: -7px; background: #fbe2cf; border-radius: 10px; filter: url(#wobD); z-index: 0" />
-            <span style="position: relative; z-index: 1; display: inline-flex">
-              <svg v-if="n.ico === 'home'" width="22" height="22" viewBox="0 0 40 40"><path d="M8 20 L20 8 L32 20 M11 18 L11 32 L29 32 L29 18" fill="none" stroke="#3f372c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              <svg v-else-if="n.ico === 'write'" width="22" height="22" viewBox="0 0 40 40"><path d="M10 30 L26 12 L31 17 L15 35 L9 36 Z" fill="none" stroke="#3f372c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M24 14 L29 19" stroke="#3f372c" stroke-width="3" stroke-linecap="round" /></svg>
-              <svg v-else-if="n.ico === 'book'" width="22" height="22" viewBox="0 0 40 40"><path d="M9 9 Q20 6 20 11 L20 32 Q20 28 9 31 Z M31 9 Q20 6 20 11 L20 32 Q20 28 31 31 Z" fill="none" stroke="#3f372c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              <svg v-else width="22" height="22" viewBox="0 0 40 40"><path d="M20 6 Q22 18 34 20 Q22 22 20 34 Q18 22 6 20 Q18 18 20 6 Z" fill="none" stroke="#3f372c" stroke-width="3" stroke-linejoin="round" /></svg>
-            </span>
-          </span>
-          <template v-else>
-            <svg v-if="n.ico === 'home'" width="22" height="22" viewBox="0 0 40 40"><path d="M8 20 L20 8 L32 20 M11 18 L11 32 L29 32 L29 18" fill="none" stroke="#8a8070" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            <svg v-else-if="n.ico === 'write'" width="22" height="22" viewBox="0 0 40 40"><path d="M10 30 L26 12 L31 17 L15 35 L9 36 Z" fill="none" stroke="#8a8070" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M24 14 L29 19" stroke="#8a8070" stroke-width="3" stroke-linecap="round" /></svg>
-            <svg v-else-if="n.ico === 'book'" width="22" height="22" viewBox="0 0 40 40"><path d="M9 9 Q20 6 20 11 L20 32 Q20 28 9 31 Z M31 9 Q20 6 20 11 L20 32 Q20 28 31 31 Z" fill="none" stroke="#8a8070" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            <svg v-else width="22" height="22" viewBox="0 0 40 40"><path d="M20 6 Q22 18 34 20 Q22 22 20 34 Q18 22 6 20 Q18 18 20 6 Z" fill="none" stroke="#8a8070" stroke-width="3" stroke-linejoin="round" /></svg>
-          </template>
-          {{ n.label }}
-        </div>
-
-        <div class="sb-spacer" />
-
-        <!-- 부적 도착 알림 -->
-        <div v-if="incomingTalisman" style="padding: 0 6px; margin-bottom: 12px">
-          <SketchBox fill="#fff3d6" :radius="16" filter="wobB" :sw="2.4">
-            <button class="sb-charm" @click="emit('checkTalisman')">
-              <div class="sb-charm-ico">
-                <span class="sb-charm-glow" />
-                <Doodles type="talisman" :size="34" />
-              </div>
-              <div style="flex: 1; text-align: left">
-                <div class="hand" style="font-size: 16px; line-height: 1.2">부적이 도착했어요!</div>
-                <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-top: 1px">
-                  {{ incomingTalisman.from }}님이 보냈어요
-                </div>
-              </div>
-              <span class="hand sb-charm-cta">부적 확인하기 →</span>
-            </button>
-          </SketchBox>
-        </div>
-
-        <!-- 친구 요청 알림 -->
-        <div v-if="friendRequest" style="padding: 0 6px; margin-bottom: 12px">
-          <SketchBox fill="#fff3d6" :radius="16" filter="wobB" :sw="2.4">
-            <div class="sb-charm">
-              <div class="sb-charm-ico">
-                <span class="sb-charm-glow" />
-                <Doodles type="heart" :size="34" color="#e8763c" />
-              </div>
-              <div style="flex: 1; text-align: left">
-                <div class="hand" style="font-size: 16px; line-height: 1.2">친구 요청이 왔어요!</div>
-                <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-top: 1px">
-                  {{ friendRequest.from }}님이 보냈어요
-                </div>
-              </div>
-              <div style="display: flex; gap: 6px; width: 100%; margin-top: 2px">
-                <button class="sb-friend-btn sb-friend-accept hand" @click="emit('acceptFriend', friendRequest)">수락</button>
-                <button class="sb-friend-btn sb-friend-reject hand" @click="emit('rejectFriend', friendRequest)">거절</button>
-              </div>
-            </div>
-          </SketchBox>
-        </div>
-      </aside>
-
       <main class="main">
         <div class="main-in">
           <slot />
@@ -148,6 +129,85 @@ function sideSubmit() {
 </template>
 
 <style scoped>
+/* 네비게이션 바 */
+.nav-bar {
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  height: 54px; padding: 0 24px;
+  background: var(--paper-2); border-bottom: 2px solid var(--line);
+  position: relative; z-index: 15; overflow: visible;
+}
+.tb-center {
+  display: flex; align-items: center; width: 100%;
+}
+.tb-center nav { flex: 1; display: flex; justify-content: center; }
+
+/* 알림 버튼 */
+.tb-notif-btn {
+  all: unset; cursor: pointer; position: relative;
+  display: flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: 50%;
+  background: var(--card); border: 2px solid #3f372c;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.14);
+  transition: background .15s;
+}
+.tb-notif-btn:hover { background: #fff3d6; }
+.tb-notif-badge {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 17px; height: 17px; border-radius: 999px;
+  background: #e2553e; color: #fff; font-size: 10px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--card); padding: 0 3px;
+}
+.tb-notif-drop {
+  position: absolute; top: calc(100% + 10px); right: 0;
+  width: 280px; background: #fffaf0;
+  border: 2px solid #3f372c; border-radius: 18px;
+  padding: 12px; z-index: 50;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+}
+.tb-notif-arrow {
+  position: absolute; top: -8px; right: 14px;
+  width: 14px; height: 14px; background: #fffaf0;
+  transform: rotate(45deg);
+  border-left: 2px solid #3f372c; border-top: 2px solid #3f372c;
+}
+.tb-notif-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px; border-radius: 12px; cursor: pointer;
+  transition: background .12s;
+}
+.tb-notif-item + .tb-notif-item {
+  border-top: 1.5px dashed var(--line); margin-top: 6px; padding-top: 14px;
+}
+.tb-notif-item:hover { background: #fff3d6; }
+.tb-notif-ico { line-height: 0; flex-shrink: 0; }
+.tb-notif-cta {
+  font-size: 13px; color: #fff; background: #e8763c;
+  border-radius: 10px; padding: 4px 10px; margin-top: 6px; display: inline-block;
+}
+.tb-fr-btn {
+  flex: 1; border-radius: 10px; padding: 5px 0;
+  font-size: 14px; font-weight: 700; cursor: pointer; border: 2px solid #3f372c;
+}
+.tb-fr-accept { background: #5aa860; color: #fff; border-color: #5aa860; }
+.tb-fr-reject { background: transparent; color: var(--ink-soft); }
+
+/* 네비 pill */
+.tb-nav {
+  display: flex; align-items: center; gap: 16px;
+}
+.tb-nav-item {
+  font-size: 18px; color: var(--ink-soft);
+  padding: 8px 52px; cursor: pointer;
+  transition: color .15s; white-space: nowrap;
+  font-weight: 700;
+}
+.tb-nav-item:hover { color: var(--ink); }
+.tb-nav-item.on {
+  color: #3f372c;
+  border-bottom: 3px solid #3f372c;
+}
 .tb-greet {
   color: #fff; font-size: 18px; margin-right: 14px; white-space: nowrap;
   opacity: .95;

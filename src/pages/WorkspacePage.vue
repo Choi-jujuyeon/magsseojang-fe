@@ -318,7 +318,7 @@ function makeSummary(raw) {
 </script>
 
 <template>
-  <div class="screen-anim" style="position: relative; display: flex; flex-direction: column; min-height: calc(100vh - 130px)">
+  <div class="screen-anim" style="position: relative; display: flex; flex-direction: column; height: calc(100vh - 226px); overflow: hidden">
     <ScatterBg :items="SCATTER" full-width />
 
     <div style="position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; max-width: 720px; width: 100%; margin: 0 auto">
@@ -327,11 +327,14 @@ function makeSummary(raw) {
         <h1 class="hand" style="font-size: clamp(28px, 3vw, 38px); margin: 0; white-space: nowrap">새로 쓰기</h1>
         <div style="flex: 1" />
         <SketchButton v-if="phase === 'result'" fill="#e8763c" stroke="#3f372c" color="#fff" :radius="14" :sw="2.2" filter="wobB" @click="resetWorkspace">대화 종료하기</SketchButton>
+    <div style="position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%">
+      <div style="margin-bottom: 18px; padding-top: 4px; flex-shrink: 0">
+        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; white-space: nowrap">새로 쓰기</h1>
       </div>
       <p style="font-size: 14.5px; color: var(--ink-soft); font-weight: 500; margin: 0 0 18px">아래에 엉킨 생각을 던지면, 위에 사고 흐름이 펼쳐져요.</p>
 
       <!-- 결과 영역 -->
-      <div style="flex: 1 1 auto; min-height: calc(40vh - 80px); display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
+      <div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
         <!-- 대기 (실선 박스) -->
         <div
           v-if="phase === 'input' || phase === 'questions'"
@@ -512,9 +515,9 @@ function makeSummary(raw) {
                 {{ errorMessage }}
               </p>
             </div>
-          </div>
+          </div><!-- 결과 전체 박스 닫힘 -->
 
-          <!-- 흐름 이어가기 채팅 -->
+          <!-- 흐름 이어가기 채팅 (박스 밖) -->
           <ResultChat :guest="guest" />
         </div>
       </div>
