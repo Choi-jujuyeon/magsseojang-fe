@@ -9,6 +9,7 @@ import MiniCard from "../components/MiniCard.vue";
 import ScatterBg from "../components/ScatterBg.vue";
 import { ACTIONS } from "../data/demo.js";
 import charSadness from "../assets/MSJ-character/sadness.png";
+import charPen from "../assets/MSJ-character/mainPen.png";
 import charJoy from "../assets/MSJ-character/joy.png";
 import charAnger from "../assets/MSJ-character/anger.png";
 import charFear from "../assets/MSJ-character/fear.png";
@@ -126,7 +127,13 @@ async function loadFlows(page = 1) {
     loading.value = false;
   }
 }
-onMounted(() => loadFlows(1));
+onMounted(async () => {
+  loadFlows(1);
+  try {
+    const { data } = await fetchFlows({ page: 0, size: 1 });
+    latestMood.value = data.items?.[0]?.emotionCategory || null;
+  } catch {}
+});
 /* 최신 추천 액션 — 카드 상세 또는 새로 쓰기 완료 시 저장됨 */
 function buildDisplayActions() {
   try {
@@ -147,21 +154,21 @@ function buildDisplayActions() {
       return [{ icon: 'send', title: latest, desc: '최근 분석에서 제안된 행동이에요.', isLatest: true }, ...ACTIONS.slice(0, 2)];
     }
   } catch {}
-  return ACTIONS;
+  return null;
 }
-const displayActions = buildDisplayActions();
+const displayActions = ref(buildDisplayActions());
 
 /* 액션 체크 토글 — localStorage 유지, 완료 항목 맨 아래로 */
 const checkKey = (a) => "mssj-check-" + a.title.substring(0, 30);
-const checked = ref(displayActions.map((a) => localStorage.getItem(checkKey(a)) === "1"));
+const checked = ref((displayActions.value ?? []).map((a) => localStorage.getItem(checkKey(a)) === "1"));
 
 function toggle(i) {
   checked.value[i] = !checked.value[i];
-  localStorage.setItem(checkKey(ACTIONS[i]), checked.value[i] ? "1" : "0");
+  localStorage.setItem(checkKey((displayActions.value ?? [])[i] ?? {}), checked.value[i] ? "1" : "0");
 }
 
 const sortedActions = computed(() => {
-  const items = displayActions.map((a, i) => ({ ...a, i }));
+  const items = (displayActions.value ?? []).map((a, i) => ({ ...a, i }));
   return [...items.filter((x) => !checked.value[x.i]), ...items.filter((x) => checked.value[x.i])];
 });
 
@@ -170,10 +177,9 @@ const ACT_FILTERS = ["wobA", "wobB", "wobC"];
 const flowCards = ref([]);
 const loading = ref(false);
 const errorMessage = ref("");
+const latestMood = ref(null);
 
-const todayMood = computed(() => {
-  return flowCards.value[0]?.emotionCategory || "sadness";
-});
+const todayMood = computed(() => latestMood.value);
 
 function changeTab(nextTab) {
   tab.value = nextTab;
@@ -191,7 +197,7 @@ function clearSearch() {
 const EMOTION_LABELS = {
   anger: "분노",
   disgust: "혐오",
-  fear: "두려움",
+  fear: "불안",
   joy: "행복",
   sadness: "슬픔",
   surprise: "놀람",
@@ -201,8 +207,8 @@ const EMOTION_SEARCH_MAP = {
   분노: "anger",
   "#혐오": "disgust",
   혐오: "disgust",
-  "#두려움": "fear",
-  두려움: "fear",
+  "#불안": "fear",
+  불안: "fear",
   "#행복": "joy",
   행복: "joy",
   "#슬픔": "sadness",
@@ -213,7 +219,7 @@ const EMOTION_SEARCH_MAP = {
 const EMOTION_FILTERS = [
   { label: "분노", value: "anger" },
   { label: "혐오", value: "disgust" },
-  { label: "두려움", value: "fear" },
+  { label: "불안", value: "fear" },
   { label: "행복", value: "joy" },
   { label: "슬픔", value: "sadness" },
   { label: "놀람", value: "surprise" },
@@ -244,7 +250,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
       <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1; background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 4px 22px; display: inline-block">내 기록</h1>
     </div>
     <!-- 상단: 오늘의 기분 (30%) + 이만큼만 해볼까요 (70%) -->
-    <SketchBox fill="repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px) 0 56px, #fffaf0" :radius="22" filter="wobC" :sw="2.4" style="margin-bottom: 28px; position: relative; z-index: 1">
+    <SketchBox fill="linear-gradient(to bottom, #fffaf0 56px, transparent 56px), repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px), #fffaf0" :radius="22" filter="wobC" :sw="2.4" style="margin-bottom: 28px; position: relative; z-index: 1">
     <div class="rec-top" style="padding: 20px 22px; display: flex; gap: 16px; align-items: stretch">
       <!-- 오늘의 기분 -->
       <div style="flex: 0 0 calc(30% - 8px); display: flex; flex-direction: column">
@@ -252,7 +258,15 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
         <div style="font-size: 14px; color: var(--ink-soft); margin-bottom: 12px; padding-left: 2px; line-height: 1.5; font-weight: 500">오늘 기분이 어때요?</div>
         <SketchBox fill="var(--card)" :radius="20" filter="wobB" :sw="2.4" style="flex: 1; display: flex; flex-direction: column; overflow: hidden">
           <div style="height: 100%; display: flex; align-items: center; justify-content: center; padding: 18px 14px">
-            <img :src="moodChar[todayMood] || charSadness" width="140" height="140" style="display: block; object-fit: contain" />
+            <template v-if="todayMood">
+              <img :src="moodChar[todayMood] || charSadness" width="160" height="160" style="display: block; object-fit: contain" />
+            </template>
+            <template v-else>
+              <div style="text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px">
+                <img :src="charPen" width="160" height="160" style="display: block; object-fit: contain; opacity: 0.75" />
+                <p style="font-size: 12px; color: var(--ink-soft); font-weight: 600; line-height: 1.6; margin: 0">새로 쓰기를 하면<br>오늘의 기분이 여기 나타나요</p>
+              </div>
+            </template>
           </div>
         </SketchBox>
       </div>
@@ -268,7 +282,12 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
           <b style="color: #5aa860">딱 하나만</b>
           골라도 충분해요.
         </p>
-        <div style="display: flex; flex-direction: column; gap: 12px">
+        <div v-if="!displayActions" style="display: flex; align-items: center; justify-content: center; min-height: 120px">
+          <p style="text-align: center; color: var(--ink-soft); font-size: 13px; font-weight: 600; line-height: 1.8; margin: 0">
+            새로 쓰기를 진행하면<br>맞춤 행동 추천이 여기 나타나요
+          </p>
+        </div>
+        <div v-else style="display: flex; flex-direction: column; gap: 12px">
           <button
             v-for="a in sortedActions"
             :key="a.i"
@@ -294,7 +313,6 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
                     >
                       {{ a.title }}
                     </p>
-                    <span v-if="a.isLatest" style="font-size: 10px; font-weight: 700; background: #e8763c; color: #fff; border-radius: 999px; padding: 2px 7px; white-space: nowrap">최신</span>
                   </div>
                   <p style="font-size: 12.5px; color: var(--ink-soft); margin: 3px 0 0; line-height: 1.5; font-weight: 500">{{ a.desc }}</p>
                 </div>
@@ -396,21 +414,20 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
     </div>
     <div v-else-if="!flowCards.length && !loading" style="text-align: center; padding: 70px 0; opacity: 0.85">
       <Doodles type="heart" :size="52" color="#d8c9a6" />
-      <p style="font-size: 16px; color: var(--ink-soft); margin-top: 12px; font-weight: 600">아직 북마크한 카드가 없어요.</p>
+      <p style="font-size: 16px; color: var(--ink-soft); margin-top: 12px; font-weight: 600">아직 카드가 없어요.</p>
     </div>
     <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; min-height: 40px">
-      <button class="rec-page-btn hand" :style="{ visibility: totalPages > 1 ? 'visible' : 'hidden' }" :disabled="currentPage === 1" @click="loadFlows(currentPage - 1)">‹</button>
+      <button class="rec-page-btn hand" :disabled="currentPage === 1" @click="loadFlows(currentPage - 1)">‹</button>
       <div style="display: flex; gap: 6px; align-items: center; min-width: 60px; justify-content: center">
         <button
-          v-for="p in (totalPages > 1 ? totalPages : 1)"
+          v-for="p in totalPages"
           :key="p"
           class="rec-page-dot"
           :class="{ active: currentPage === p }"
-          :style="{ visibility: totalPages > 1 ? 'visible' : 'hidden' }"
           @click="loadFlows(p)"
         />
       </div>
-      <button class="rec-page-btn hand" :style="{ visibility: totalPages > 1 ? 'visible' : 'hidden' }" :disabled="currentPage === totalPages" @click="loadFlows(currentPage + 1)">›</button>
+      <button class="rec-page-btn hand" :disabled="currentPage === totalPages" @click="loadFlows(currentPage + 1)">›</button>
     </div>
     </div><!-- /공책 줄 배경 -->
     </div>

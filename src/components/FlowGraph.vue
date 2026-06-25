@@ -28,10 +28,10 @@ const REC_BASE_Y = 40;
 const REC_STEP   = 120;
 
 const EMOTION_SUBTYPES = {
-  joy:      { ko: "기쁨",   color: "#f59e0b", soft: "#fef3c7" },
+  joy:      { ko: "행복",   color: "#f59e0b", soft: "#fef3c7" },
   sadness:  { ko: "슬픔",   color: "#60a5fa", soft: "#dbeafe" },
   anger:    { ko: "분노",   color: "#dc2626", soft: "#fee2e2" },
-  fear:     { ko: "두려움", color: "#7c3aed", soft: "#ede9fe" },
+  fear:     { ko: "불안",   color: "#7c3aed", soft: "#ede9fe" },
   disgust:  { ko: "혐오",   color: "#78716c", soft: "#f5f5f4" },
   surprise: { ko: "놀람",   color: "#0891b2", soft: "#cffafe" },
 };

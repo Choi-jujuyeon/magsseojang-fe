@@ -13,7 +13,7 @@ const EMOTION_CATEGORY_KO = {
   anger:    '분노',
   disgust:  '혐오',
   fear:     '불안',
-  joy:      '기쁨',
+  joy:      '행복',
   sadness:  '슬픔',
   surprise: '놀람',
 }
@@ -24,6 +24,15 @@ const DOMINANT_TYPE_LABEL = {
   emotion:        '감정표현형',
   worry:          '걱정과잉형',
   action_intent:  '행동계획형',
+}
+
+// 한글 감정명 → 영어 키 역매핑 (백엔드가 한글로 반환할 경우 대비)
+const EMOTION_KO_TO_EN = Object.fromEntries(
+  Object.entries(EMOTION_CATEGORY_KO).map(([en, ko]) => [ko, en])
+)
+
+function normalizeEmotionKey(cat) {
+  return EMOTION_KO_TO_EN[cat] || cat
 }
 
 const EMOTION_TAG_STYLE = {
@@ -148,7 +157,8 @@ export function useDashboardStats() {
     const items = thisWeekItems.value.length > 0 ? thisWeekItems.value : listItems.value
     const counts = {}
     for (const item of items) {
-      if (item.emotionCategory) counts[item.emotionCategory] = (counts[item.emotionCategory] || 0) + 1
+      const key = normalizeEmotionKey(item.emotionCategory)
+      if (key) counts[key] = (counts[key] || 0) + 1
     }
     if (!Object.keys(counts).length) return null
     const topCat = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]
@@ -163,7 +173,8 @@ export function useDashboardStats() {
     const items = thisWeekItems.value.length > 0 ? thisWeekItems.value : listItems.value
     const counts = {}
     for (const item of items) {
-      if (item.emotionCategory) counts[item.emotionCategory] = (counts[item.emotionCategory] || 0) + 1
+      const key = normalizeEmotionKey(item.emotionCategory)
+      if (key) counts[key] = (counts[key] || 0) + 1
     }
     return Object.entries(counts)
       .sort((a, b) => b[1] - a[1])

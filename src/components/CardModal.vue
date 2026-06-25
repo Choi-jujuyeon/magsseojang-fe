@@ -1,18 +1,35 @@
 <script setup>
-// 인사이트 카드 모달 — 상세보기(왼쪽) / 닫기(오른쪽)
+// 인사이트 카드 모달 — 상세보기(왼쪽) / 수정(오른쪽)
 import SketchBox from "./SketchBox.vue";
 import SketchButton from "./SketchButton.vue";
 import TagChip from "./TagChip.vue";
 import Doodles from "./Doodles.vue";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { NODE_TYPES } from "../data/demo.js";
 
 const props = defineProps({
   card: { type: Object, required: true },
 });
-const emit = defineEmits(["save", "close", "bookmark", "delete"]);
+const emit = defineEmits(["save", "close", "bookmark", "delete", "update"]);
 const m = () => NODE_TYPES[props.card.mood] || NODE_TYPES.emotion || NODE_TYPES.interpretation;
 const starred = computed(() => props.card.bookmarked ?? false);
+
+const editing = ref(false);
+const editedOneLine = ref("");
+
+function startEdit() {
+  editedOneLine.value = props.card.oneLine ?? "";
+  editing.value = true;
+}
+
+function cancelEdit() {
+  editing.value = false;
+}
+
+function saveEdit() {
+  emit("update", { ...props.card, oneLine: editedOneLine.value.trim() });
+  editing.value = false;
+}
 
 function toggleBookmark() {
   emit("bookmark", {
@@ -55,28 +72,42 @@ function toggleBookmark() {
             <img v-if="card.emotionImage" :src="card.emotionImage" alt="" style="width: 30px; height: 30px; object-fit: contain" />
             <TagChip v-for="t in card.tags" :key="t" color="#7a64bf">{{ t }}</TagChip>
           </div>
-          <span style="font-size: 12.5px; color: var(--ink-soft); font-weight: 700; white-space: nowrap">오늘의 사고 패턴 한 줄</span>
-          <p class="hand" style="font-size: 27px; line-height: 1.35; margin: 6px 0 20px">“{{ card.oneLine }}”</p>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <span style="font-size: 12.5px; color: var(--ink-soft); font-weight: 700; white-space: nowrap">오늘의 사고 패턴 한 줄</span>
+            <button v-if="!editing" class="edit-inline-btn hand" @click="startEdit">수정</button>
+          </div>
+          <div v-if="editing" style="margin: 6px 0 20px">
+            <textarea
+              v-model="editedOneLine"
+              class="oneline-input hand"
+              rows="3"
+              @keydown.enter.exact.prevent="saveEdit"
+              @keydown.escape="cancelEdit"
+            />
+          </div>
+          <p v-else class="hand" style="font-size: 27px; line-height: 1.35; margin: 6px 0 20px">"{{ card.oneLine }}"</p>
           <SketchBox fill="#fff3d6" :radius="14" filter="wobD" :sw="2.2">
             <div style="padding: 12px 14px; display: flex; gap: 9px; align-items: center">
               <span style="font-size: 20px">✦</span>
               <div>
-                <!-- <div style="font-size: 12px; color: #b8852a; font-weight: 700">기억할 것</div> -->
                 <div class="hand" style="font-size: 21px; color: #7a5a1e">{{ card.remember }}</div>
               </div>
             </div>
           </SketchBox>
-          <div style="display: flex; gap: 10px; margin-top: 20px">
+          <div v-if="editing" style="display: flex; gap: 10px; margin-top: 20px">
             <div style="flex: 1.4">
+              <SketchButton full fill="#5aa860" color="#fff" stroke="#3f372c" filter="wobB" @click="saveEdit">저장</SketchButton>
+            </div>
+            <div style="flex: 1">
+              <SketchButton full fill="var(--card)" filter="wobA" @click="cancelEdit">취소</SketchButton>
+            </div>
+          </div>
+          <div v-else style="display: flex; gap: 10px; margin-top: 20px">
+            <div style="flex: 1">
               <SketchButton full fill="#5aa860" color="#fff" stroke="#3f372c" filter="wobB" @click="emit('save')">상세보기</SketchButton>
             </div>
-
-            <div style="flex: 1">
+            <div style="flex: 0 0 auto; width: calc(25% - 5px)">
               <SketchButton full fill="#fff0ec" color="#e2553e" stroke="#3f372c" filter="wobC" @click="emit('delete', card)">삭제</SketchButton>
-            </div>
-
-            <div style="flex: 1">
-              <SketchButton full fill="var(--card)" filter="wobA" @click="emit('close')">닫기</SketchButton>
             </div>
           </div>
         </div>
@@ -116,4 +147,34 @@ function toggleBookmark() {
   transition: transform 0.2s;
 }
 .cm-bookmark.on svg path { filter: drop-shadow(0 0 4px rgba(232,118,60,0.4)); }
+
+.edit-inline-btn {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  background: none;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 999px;
+  padding: 2px 9px;
+  cursor: pointer;
+  line-height: 1.6;
+  transition: color 0.15s, border-color 0.15s;
+}
+.edit-inline-btn:hover { color: var(--ink); border-color: var(--ink); }
+
+.oneline-input {
+  width: 100%;
+  font-size: 22px;
+  line-height: 1.4;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fffaf0;
+  color: var(--ink);
+  resize: none;
+  outline: none;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+.oneline-input:focus { border-color: #5aa860; }
 </style>

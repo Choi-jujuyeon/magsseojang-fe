@@ -360,6 +360,19 @@ async function handleDeleteFlow(card) {
     showToast("기록 삭제에 실패했어요.");
   }
 }
+
+async function handleUpdateOneLine(card) {
+  const flowId = card?.flowId ?? card?.id;
+  if (!flowId) return;
+  try {
+    await updateFlow(flowId, { oneLine: card.oneLine });
+    if (openCard.value) openCard.value.oneLine = card.oneLine;
+    recordsReloadKey.value += 1;
+    showToast("수정했어요.");
+  } catch {
+    showToast("수정에 실패했어요.");
+  }
+}
 </script>
 
 <template>
@@ -423,7 +436,7 @@ async function handleDeleteFlow(card) {
       <SettingsPage v-else-if="route === 'settings'" :guest="guest" @logout="logout" />
     </AppShell>
 
-    <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openFlowDetail(openCard)" @bookmark="handleCardBookmark" @delete="handleDeleteFlow" />
+    <CardModal v-if="openCard" :card="openCard" @close="openCard = null" @save="openFlowDetail(openCard)" @bookmark="handleCardBookmark" @delete="handleDeleteFlow" @update="handleUpdateOneLine" />
     <CardDetailView
       v-if="detailOpen && detailFlow"
       :flow="detailFlow"
