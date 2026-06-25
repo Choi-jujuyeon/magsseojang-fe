@@ -1,9 +1,10 @@
 <script setup>
-// 상세보기 — 실제 Flow 상세 데이터 기반 분석 리포트
 import { computed, ref, onMounted, onUnmounted } from "vue";
 import SketchBox from "./SketchBox.vue";
 import SketchButton from "./SketchButton.vue";
-import { NODE_TYPES, ACTIONS } from "../data/demo.js";
+import FlowGraph from "./FlowGraph.vue";
+import { NODE_TYPES } from "../data/demo.js";
+import { fetchFlowRecommendations } from "../api/flow.js";
 
 const props = defineProps({
   flow: { type: Object, required: true },
@@ -13,8 +14,26 @@ const emit = defineEmits(["close", "bookmark"]);
 
 const scrollEl = ref(null);
 
-onMounted(() => { document.body.style.overflow = 'hidden' })
-onUnmounted(() => { document.body.style.overflow = '' })
+// --- 추천 API 상태 ---
+const recLoading = ref(false);
+const recError = ref(false);
+const recommendations = ref([]);
+
+onMounted(async () => {
+  document.body.style.overflow = "hidden";
+  recLoading.value = true;
+  recError.value = false;
+  try {
+    const res = await fetchFlowRecommendations(props.flow.id);
+    recommendations.value = res.data?.recommendations ?? [];
+  } catch {
+    recError.value = true;
+  } finally {
+    recLoading.value = false;
+  }
+});
+
+onUnmounted(() => { document.body.style.overflow = ""; });
 
 const starred = computed(() => props.flow.bookmarked ?? false);
 
@@ -25,11 +44,8 @@ function toggleBookmark() {
   });
 }
 
-function normalizeType(type) {
-  return type === "action_intent" ? "action" : type;
-}
-
-function shortText(value, max = 24) {
+function shortText(value, max) {
+  if (max === undefined) max = 24;
   const clean = (value ?? "").trim().replace(/\s+/g, " ");
   return clean.length > max ? clean.slice(0, max) + "..." : clean;
 }
@@ -39,42 +55,33 @@ function formatDate(value) {
   return value.slice(0, 10).replaceAll("-", ".");
 }
 
-const segments = computed(() => {
-  return (props.flow.segments ?? []).map((segment) => ({
-    ...segment,
-    type: normalizeType(segment.type),
-  }));
-});
+const segments = computed(() => props.flow.segments ?? []);
 
 const relations = computed(() => props.flow.relations ?? []);
 
+// Node 유형 비율: 문장 유형 기준 (segment type count / total segments)
 const NODE_RATIO = computed(() => {
   const counts = {};
-
   segments.value.forEach((segment) => {
     if (!segment.type) return;
     counts[segment.type] = (counts[segment.type] || 0) + 1;
   });
-
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
-  if (!total) return [];
-
-  const order = ["interpretation", "worry", "fact", "emotion", "action"];
-
-  return order
-    .filter((type) => counts[type])
-    .map((type) => ({
-      type,
-      ko: NODE_TYPES[type]?.ko ?? type,
-      pct: Math.round((counts[type] / total) * 100),
-      count: counts[type],
-      color: NODE_TYPES[type]?.color ?? "#b8a98c",
-    }));
+  const order = ["interpretation", "worry", "fact", "emotion", "action", "action_intent"];
+  return order.map((type) => ({
+    type,
+    ko: NODE_TYPES[type]?.ko ?? type,
+    pct: total ? Math.round((counts[type] || 0) / total * 100) : 0,
+    count: counts[type] || 0,
+    color: NODE_TYPES[type]?.color ?? "#b8a98c",
+  }));
 });
+
+const NODE_RATIO_ACTIVE = computed(() => NODE_RATIO.value.filter((r) => r.count > 0));
 
 const dominantType = computed(() => {
   return (
-    NODE_RATIO.value[0] ?? {
+    NODE_RATIO_ACTIVE.value[0] ?? {
       type: "interpretation",
       ko: "해석",
       pct: 0,
@@ -91,7 +98,6 @@ const RAW_SEGMENTS = computed(() => {
       type: segment.type,
     }));
   }
-
   return [{ t: props.flow.dumpText ?? "", type: null }];
 });
 
@@ -99,91 +105,86 @@ const TIMELINE = computed(() => {
   return segments.value.map((segment) => segment.type).filter(Boolean);
 });
 
-const GRAPH_NODES = computed(() => {
-  const positions = [
-    { x: 60, y: 60 },
-    { x: 60, y: 150 },
-    { x: 60, y: 240 },
-    { x: 300, y: 85 },
-    { x: 300, y: 185 },
-    { x: 520, y: 135 },
-    { x: 520, y: 235 },
-  ];
-
-  return segments.value
-    .filter((segment) => segment.type)
-    .slice(0, positions.length)
-    .map((segment, index) => ({
-      ...positions[index],
-      id: segment.id,
-      text: shortText(segment.content, 26),
-      type: segment.type,
-      color: NODE_TYPES[segment.type]?.color ?? "#b8a98c",
-      soft: NODE_TYPES[segment.type]?.soft ?? "#f5ead6",
-      hero: index === 0,
-    }));
+// 핵심 트리거: 연결 관계 기준 — 백엔드에서 저장된 coreTrigger / coreTriggerRatio 사용
+// (프론트에서 relations로 fallback 계산)
+const triggerSegment = computed(() => {
+  if (props.flow.coreTrigger) return null; // 백엔드 값 사용
+  if (!segments.value.length) return null;
+  if (!relations.value.length) return segments.value[0];
+  const connCounts = {};
+  relations.value.forEach((rel) => {
+    connCounts[rel.from] = (connCounts[rel.from] || 0) + 1;
+  });
+  const triggerId = Object.entries(connCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+  return segments.value.find((s) => s.id === triggerId) ?? segments.value[0];
 });
 
-const LEGEND = [
+const triggerText = computed(() => props.flow.coreTrigger || triggerSegment.value?.content || null);
+const triggerPct = computed(() => {
+  if (props.flow.coreTriggerRatio != null) return props.flow.coreTriggerRatio;
+  if (!relations.value.length || !triggerSegment.value) return 0;
+  const connCounts = {};
+  relations.value.forEach((rel) => {
+    connCounts[rel.from] = (connCounts[rel.from] || 0) + 1;
+  });
+  const count = connCounts[triggerSegment.value.id] || 0;
+  return Math.round((count / relations.value.length) * 100);
+});
+
+const SEGMENT_LEGEND = [
   { ko: "사실", color: NODE_TYPES.fact.color },
   { ko: "해석", color: NODE_TYPES.interpretation.color },
   { ko: "감정", color: NODE_TYPES.emotion.color },
   { ko: "걱정", color: NODE_TYPES.worry.color },
-  { ko: "행동", color: NODE_TYPES.action.color },
+  { ko: "행동 의도", color: NODE_TYPES.action_intent.color },
 ];
 
-const TL_TYPES = NODE_TYPES;
-
-const triggerSegment = computed(() => {
-  if (!segments.value.length) return null;
-  if (!relations.value.length) return segments.value[0];
-
-  const outgoingCounts = {};
-
-  relations.value.forEach((relation) => {
-    outgoingCounts[relation.from] = (outgoingCounts[relation.from] || 0) + 1;
-  });
-
-  const triggerId = Object.entries(outgoingCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
-
-  return segments.value.find((segment) => segment.id === triggerId) ?? segments.value[0];
-});
-
-const triggerPct = computed(() => {
-  if (!relations.value.length || !triggerSegment.value) return 0;
-
-  const count = relations.value.filter((relation) => relation.from === triggerSegment.value.id).length;
-
-  return Math.round((count / relations.value.length) * 100);
-});
-
 const reportTitle = computed(() => {
-  return `오늘은 ${dominantType.value.ko}이 가장 많이 보였어요`;
+  return "오늘은 " + dominantType.value.ko + "이 가장 많이 보였어요";
 });
 
-const reportSummary = computed(() => {
-  return props.flow.summary || "저장된 분석 요약이 아직 없어요.";
-});
+function buildAnalysisSummary(flow, segs) {
+  if (!segs || segs.length === 0) {
+    return flow.summary || "아직 분석할 내용이 충분하지 않아요.";
+  }
+  const byType = {};
+  for (const seg of segs) {
+    if (!byType[seg.type]) byType[seg.type] = [];
+    byType[seg.type].push(seg.content);
+  }
+  const parts = [];
+  if (byType.fact?.length) parts.push('"' + shortText(byType.fact[0], 20) + '" 상황에서 출발했어요.');
+  if (byType.interpretation?.length) {
+    parts.push('"' + shortText(byType.interpretation[0], 20) + '"라는 해석이 이어졌고,');
+    if (byType.interpretation.length > 1) parts.push('"' + shortText(byType.interpretation[1], 18) + '"까지 뻗어나갔어요.');
+    else parts.push("그 해석이 여러 감정을 불러왔어요.");
+  }
+  if (byType.worry?.length) parts.push('"' + shortText(byType.worry[0], 20) + '" 하는 걱정도 함께였어요.');
+  if (byType.emotion?.length) parts.push('"' + shortText(byType.emotion[0], 18) + '"의 감정이 올라왔어요.');
+  if (byType.action?.length) parts.push('"' + shortText(byType.action[0], 20) + '"를 생각해봤어요.');
+  if (!parts.length) return flow.summary || "기록을 바탕으로 한 분석을 불러올 수 없어요.";
+  return parts.join(" ");
+}
+
+const reportSummary = computed(() =>
+  buildAnalysisSummary(props.flow, segments.value)
+);
 
 const reportCallout = computed(() => {
-  if (!triggerSegment.value) return "아직 핵심 트리거를 찾을 수 없어요.";
-
-  return `“${shortText(triggerSegment.value.content, 28)}”에서 여러 생각이 이어졌어요.`;
+  if (!triggerText.value) return "아직 핵심 트리거를 찾을 수 없어요.";
+  return '"' + shortText(triggerText.value, 28) + '"에서 여러 생각이 이어졌어요.';
 });
 </script>
 
 <template>
   <div class="modal-bg" @click="emit('close')">
     <div class="detail-wrap" @click.stop>
-      <button class="dt-close hand" @click="emit('close')">✕</button>
-      <!-- 북마크 — 모달 오른쪽 가장자리에 걸침 -->
+      <button class="dt-close hand" @click="emit('close')">&#x2715;</button>
+      <!-- 북마크 탭 -->
       <button
         class="dt-star dt-bookmark-tab"
         :class="{ on: starred }"
-        @click.stop="
-          starred = !starred;
-          if (starred) emit('bookmark');
-        "
+        @click.stop="toggleBookmark"
       >
         <svg width="32" height="46" viewBox="0 0 24 36" fill="none">
           <path
@@ -229,30 +230,38 @@ const reportCallout = computed(() => {
                   <h1 class="dt-title hand">{{ reportTitle }}</h1>
                   <div class="dt-ratio-block">
                     <div class="dt-card-label">Node 유형 비율</div>
-                    <div class="dt-bar">
-                      <div v-for="r in NODE_RATIO" :key="r.ko" :style="{ width: r.pct + '%', background: r.color }" />
-                    </div>
-                    <div class="dt-ratio-list">
-                      <div v-for="r in nodeRatio" :key="r.ko" class="dt-ratio-row">
-                        <span class="dt-dot" :style="{ background: r.color }" />
-                        <span class="dt-ratio-name">{{ r.ko }}</span>
-                        <span class="dt-ratio-pct">{{ r.pct }}%</span>
-                        <span class="dt-ratio-avg">전체 {{ r.count }}개</span>
+                    <div class="dt-card-sublabel">문장 유형 기준</div>
+                    <template v-if="segments.length">
+                      <div class="dt-bar">
+                        <div v-for="r in NODE_RATIO" :key="r.ko" :style="{ width: r.pct + '%', background: r.color }" />
                       </div>
-                    </div>
+                      <div class="dt-ratio-list">
+                        <div v-for="r in NODE_RATIO" :key="r.ko" class="dt-ratio-row">
+                          <span class="dt-dot" :style="{ background: r.color }" />
+                          <span class="dt-ratio-name">{{ r.ko }}</span>
+                          <span class="dt-ratio-pct">{{ r.pct }}%</span>
+                          <span class="dt-ratio-avg">전체 {{ r.count }}개</span>
+                        </div>
+                      </div>
+                    </template>
+                    <p v-else style="font-size: 13px; color: var(--ink-soft); font-weight: 500; margin: 0">아직 분류된 생각 조각이 없어요.</p>
                   </div>
                 </div>
                 <div class="dt-head-divider" />
                 <div class="dt-head-right">
                   <div class="dt-card-label">핵심 트리거</div>
-                  <div class="dt-trigger-num hand">
-                    {{ flow.coreTriggerRatio ?? triggerPct }}
-                    <span class="pct">%</span>
-                  </div>
-
-                  <div class="dt-trigger-quote hand">“{{ shortText(flow.coreTrigger || triggerSegment?.content, 18) }}”</div>
-
-                  <p class="dt-trigger-desc">이 표현에서 여러 생각 조각이 이어졌어요. 전체 Relation 중 {{ flow.coreTriggerRatio ?? triggerPct }}%가 이 지점에서 출발했어요.</p>
+                  <div class="dt-card-sublabel">연결 관계 기준</div>
+                  <template v-if="!relations.length && !flow.coreTrigger">
+                    <p class="dt-trigger-desc" style="margin-top: 8px">아직 연결 정보가 부족해요. 생각 조각들이 더 연결되면 핵심 트리거를 찾을 수 있어요.</p>
+                  </template>
+                  <template v-else>
+                    <div class="dt-trigger-num hand">
+                      {{ flow.coreTriggerRatio ?? triggerPct }}
+                      <span class="pct">%</span>
+                    </div>
+                    <div class="dt-trigger-quote hand">"{{ shortText(flow.coreTrigger || triggerSegment?.content, 18) }}"</div>
+                    <p class="dt-trigger-desc">이 표현에서 여러 생각 조각이 이어졌어요. 전체 연결 중 {{ flow.coreTriggerRatio ?? triggerPct }}%가 이 지점과 닿아 있어요.</p>
+                  </template>
                 </div>
               </div>
             </SketchBox>
@@ -261,50 +270,14 @@ const reportCallout = computed(() => {
             <SketchBox fill="var(--card)" :radius="20" filter="wobA" :sw="2.4">
               <div class="dt-pad">
                 <div class="dt-card-title hand">사고 흐름 구조</div>
-                <div class="dt-card-sub">AI가 추론한 Node·Relation 연결 지도</div>
-                <div class="dt-legend">
-                  <span v-for="l in LEGEND" :key="l.ko" class="dotchip" style="font-weight: 600">
-                    <span class="dt-dot" :style="{ background: l.color }" />
-                    <span style="font-size: 13px">{{ l.ko }}</span>
-                  </span>
-                </div>
-                <div class="dt-graph-wrap">
-                  <svg class="dt-graph" viewBox="0 0 640 310" role="img" aria-label="사고 흐름 구조 그래프">
-                    <template v-for="relation in relations" :key="`${relation.from}-${relation.to}`">
-                      <path
-                        v-if="GRAPH_NODES.find((n) => n.id === relation.from) && GRAPH_NODES.find((n) => n.id === relation.to)"
-                        :d="`
-          M ${GRAPH_NODES.find((n) => n.id === relation.from).x + 96}
-            ${GRAPH_NODES.find((n) => n.id === relation.from).y}
-          C ${GRAPH_NODES.find((n) => n.id === relation.from).x + 170}
-            ${GRAPH_NODES.find((n) => n.id === relation.from).y},
-            ${GRAPH_NODES.find((n) => n.id === relation.to).x - 70}
-            ${GRAPH_NODES.find((n) => n.id === relation.to).y},
-            ${GRAPH_NODES.find((n) => n.id === relation.to).x - 8}
-            ${GRAPH_NODES.find((n) => n.id === relation.to).y}
-        `"
-                        fill="none"
-                        stroke="#b8a98c"
-                        stroke-width="2.4"
-                        stroke-linecap="round"
-                      />
-                    </template>
-
-                    <g v-for="(n, i) in GRAPH_NODES" :key="n.id ?? i" :transform="`translate(${n.x}, ${n.y - 26})`">
-                      <rect x="0" y="0" width="170" height="52" rx="18" :fill="n.soft" :stroke="n.color" stroke-width="2.4" />
-
-                      <circle cx="18" cy="26" r="6" :fill="n.color" />
-
-                      <text x="32" y="22" class="dt-node-type" :fill="n.color">
-                        {{ NODE_TYPES[n.type]?.ko ?? n.type }}
-                      </text>
-
-                      <text x="32" y="39" class="dt-node-text">
-                        {{ n.text }}
-                      </text>
-                    </g>
-                  </svg>
-                </div>
+                <div class="dt-card-sub">AI가 추론한 Node·Relation 연결 지도 · 노드를 누르면 자세히 볼 수 있어요</div>
+                <FlowGraph
+                  :segments="segments"
+                  :relations="relations"
+                  :recommendations="recommendations"
+                  :show-recommendations="true"
+                  :trigger-segment-id="triggerSegment?.id"
+                />
               </div>
             </SketchBox>
 
@@ -313,37 +286,38 @@ const reportCallout = computed(() => {
               <SketchBox fill="var(--card)" :radius="20" filter="wobC" :sw="2.4">
                 <div class="dt-pad">
                   <div class="dt-card-label">입력 원문·표현 유형 분류</div>
-                  <p class="dt-raw">
-                    <template v-for="(s, i) in rawSegments" :key="i">
-                      <span v-if="!s.type">{{ s.t }}</span>
-                      <span
-                        v-else
-                        :style="{
-                          background: NODE_TYPES[s.type].soft,
-                          borderRadius: '6px',
-                          padding: '2px 4px',
-                          borderBottom: `2.5px solid ${NODE_TYPES[s.type].color}`,
-                        }"
-                      >
-                        {{ s.t }}
+                  <template v-if="RAW_SEGMENTS.length && RAW_SEGMENTS.some((s) => s.t)">
+                    <p class="dt-raw">
+                      <template v-for="(s, i) in RAW_SEGMENTS" :key="i">
+                        <span v-if="!s.type">{{ s.t }}</span>
+                        <span
+                          v-else
+                          :style="{
+                            background: NODE_TYPES[s.type] ? NODE_TYPES[s.type].soft : '#f5ead6',
+                            borderRadius: '6px',
+                            padding: '2px 4px',
+                            borderBottom: '2.5px solid ' + (NODE_TYPES[s.type] ? NODE_TYPES[s.type].color : '#b8a98c'),
+                          }"
+                        >{{ s.t }}</span>
+                      </template>
+                    </p>
+                    <div class="dt-legend" style="margin-top: 14px">
+                      <span v-for="l in SEGMENT_LEGEND" :key="l.ko" class="dotchip" style="font-weight: 600">
+                        <span class="dt-dot" :style="{ background: l.color }" />
+                        <span style="font-size: 13px">{{ l.ko }}</span>
                       </span>
-                    </template>
-                  </p>
-                  <div class="dt-legend" style="margin-top: 14px">
-                    <span v-for="l in LEGEND.slice(0, 4)" :key="l.ko" class="dotchip" style="font-weight: 600">
-                      <span class="dt-dot" :style="{ background: l.color }" />
-                      <span style="font-size: 13px">{{ l.ko }}</span>
-                    </span>
-                  </div>
-                  <div class="dt-timeline">
-                    <div class="dt-tl-bar">
-                      <div v-for="(t, i) in timeline" :key="i" :style="{ flex: 1, background: NODE_TYPES[t]?.color ?? '#b8a98c' }" />
                     </div>
-                    <div class="dt-tl-labels hand">
-                      <span>처음 ←</span>
-                      <span>→ 끝</span>
+                    <div class="dt-timeline">
+                      <div class="dt-tl-bar">
+                        <div v-for="(t, i) in TIMELINE" :key="i" :style="{ flex: 1, background: NODE_TYPES[t]?.color ?? '#b8a98c' }" />
+                      </div>
+                      <div class="dt-tl-labels hand">
+                        <span>처음 &#x2190;</span>
+                        <span>&#x2192; 끝</span>
+                      </div>
                     </div>
-                  </div>
+                  </template>
+                  <p v-else style="font-size: 13px; color: var(--ink-soft); font-weight: 500; margin: 0; line-height: 1.7">아직 분류된 내용이 없어요. 기록이 분석되면 여기에 표현 유형이 표시돼요.</p>
                 </div>
               </SketchBox>
 
@@ -355,7 +329,6 @@ const reportCallout = computed(() => {
                       {{ reportSummary }}
                     </p>
                     <SketchBox fill="#ede7f7" :radius="14" filter="wobD" :sw="2">
-                      {{ reportSummary }}
                       <div class="dt-callout">{{ reportCallout }}</div>
                     </SketchBox>
                   </div>
@@ -380,12 +353,16 @@ const reportCallout = computed(() => {
                   골라도 충분해요.
                 </p>
                 <div style="display: flex; flex-direction: column; gap: 10px">
-                  <div v-for="a in ACTIONS" :key="a.title" style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(184, 169, 140, 0.15)">
-                    <div>
-                      <div class="hand" style="font-size: 16px; font-weight: 700; color: var(--ink)">{{ a.title }}</div>
-                      <div style="font-size: 13px; color: var(--ink-soft); margin-top: 2px; font-weight: 500">{{ a.desc }}</div>
+                  <p v-if="recLoading" style="font-size: 13px; color: var(--ink-soft); font-weight: 600; margin: 0">추천을 고르는 중이에요...</p>
+                  <p v-else-if="recError" style="font-size: 13px; color: var(--ink-soft); font-weight: 600; margin: 0">추천을 불러오지 못했어요.</p>
+                  <template v-else>
+                    <div v-for="a in recommendations" :key="a.title" style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(184, 169, 140, 0.15)">
+                      <div>
+                        <div class="hand" style="font-size: 16px; font-weight: 700; color: var(--ink)">{{ a.title }}</div>
+                        <div style="font-size: 13px; color: var(--ink-soft); margin-top: 2px; font-weight: 500">{{ a.description }}</div>
+                      </div>
                     </div>
-                  </div>
+                  </template>
                 </div>
               </div>
             </SketchBox>
@@ -420,7 +397,6 @@ const reportCallout = computed(() => {
   color: var(--ink);
   word-break: keep-all;
 }
-/* 모달 외곽 손그림 테두리 */
 .dm-border {
   position: absolute;
   inset: 0;
@@ -555,6 +531,13 @@ const reportCallout = computed(() => {
   font-weight: 700;
   color: #9a8a72;
   letter-spacing: 0.06em;
+  margin-bottom: 2px;
+}
+.dt-card-sublabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: #b8a98c;
+  letter-spacing: 0.04em;
   margin-bottom: 10px;
 }
 .dt-legend {
@@ -571,14 +554,19 @@ const reportCallout = computed(() => {
 }
 
 .dt-graph-wrap {
+  width: 100%;
+  height: 370px;
+  position: relative;
   overflow-x: auto;
   margin-top: 14px;
 }
+
 .dt-graph {
-  position: relative;
-  width: 640px;
-  height: 270px;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
+
 .dt-gnode {
   position: absolute;
   max-width: 170px;
@@ -593,10 +581,6 @@ const reportCallout = computed(() => {
 .dt-gnode.hero {
   border-width: 2.6px;
   box-shadow: 3px 3px 0 rgba(63, 55, 44, 0.18);
-}
-.dt-edge-label {
-  font-size: 12px;
-  fill: var(--ink-soft);
 }
 
 .dt-trigger-num {
@@ -724,6 +708,19 @@ const reportCallout = computed(() => {
   color: #5a4a8a;
 }
 
+.dt-node-type {
+  font-size: 13px;
+  font-weight: 900;
+  font-family: inherit;
+}
+
+.dt-node-text {
+  font-size: 13px;
+  font-weight: 800;
+  fill: #3f3528;
+  font-family: inherit;
+}
+
 @media (max-width: 900px) {
   .dt-head {
     flex-direction: column;
@@ -739,29 +736,5 @@ const reportCallout = computed(() => {
   .dt-row3 {
     grid-template-columns: 1fr;
   }
-}
-.dt-graph-wrap {
-  width: 100%;
-  height: 330px;
-  position: relative;
-}
-
-.dt-graph {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.dt-node-type {
-  font-size: 11px;
-  font-weight: 900;
-  font-family: inherit;
-}
-
-.dt-node-text {
-  font-size: 11px;
-  font-weight: 800;
-  fill: #3f3528;
-  font-family: inherit;
 }
 </style>

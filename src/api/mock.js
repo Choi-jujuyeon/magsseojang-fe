@@ -76,6 +76,17 @@ export function mockAdapter(config) {
     return ok({}, 201);
   }
 
+  // ── Flow 추천 ──
+  if (url.match(/^\/api\/flows\/\d+\/recommend$/) && method === "post") {
+    return ok({
+      recommendations: [
+        { title: "같은 상황 다른 해석 써보기", description: "가능성을 늘리면 마음이 가벼워져요." },
+        { title: "10분만 핸드폰 뒤집어 두기", description: "확인 충동이 오면 잠깐 멀어져봐요." },
+        { title: "오늘 든 생각 한 줄로 정리", description: "머릿속에 남은 걸 짧게 꺼내봐요." },
+      ],
+    });
+  }
+
   // 그 외는 빈 응답
   return ok({});
 }

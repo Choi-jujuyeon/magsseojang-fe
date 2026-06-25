@@ -20,7 +20,8 @@ import iconTree from '../assets/MSJ-icon/tree.png'
 import PatLoop from '../components/PatLoop.vue'
 import PatEmotion from '../components/PatEmotion.vue'
 import PatType from '../components/PatType.vue'
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
+import { useDashboardStats } from '../composables/useDashboardStats.js'
 
 const DAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일']
 const todayLabel = computed(() => {
@@ -51,8 +52,28 @@ const SCATTER = [
   { src: iconTree,     size: 110, x: '28%', y: '90%', rot: 0,   op: 0.7  },
 ]
 
-defineProps({ guest: Boolean })
+const props = defineProps({ guest: Boolean })
 const emit = defineEmits(['new'])
+
+const stats = useDashboardStats()
+onMounted(() => { if (!props.guest) stats.load() })
+
+const reportSummary = computed(() => {
+  if (stats.error.value) return null
+  if (!stats.topEmotionCategoryKo.value) return null
+  let text = `이번 주 마음 속 가장 많이 올라온 감정은 '${stats.topEmotionCategoryKo.value}'이에요.`
+  if (stats.recentCoreTrigger.value) {
+    text += ` '${stats.recentCoreTrigger.value}' 같은 상황이 트리거가 되는 패턴이 보여요.`
+  }
+  return text
+})
+
+const hintText = computed(() => {
+  if (stats.error.value) return '데이터를 불러오지 못했어요'
+  const ti = stats.topInterpretation.value
+  if (!ti) return null
+  return `'${ti.label}' 같은 해석이 ${ti.count}회 나타났어요. 다음에 비슷한 순간이 오면, 다른 시각으로 바라보는 연습이 도움될 수 있어요.`
+})
 </script>
 
 <template>
@@ -86,7 +107,7 @@ const emit = defineEmits(['new'])
         <h2 class="hand" style="font-size: 26px; margin: 0">AI가 본 내 사고 버릇</h2>
       </div>
       <p style="font-size: 14px; color: var(--ink-soft); font-weight: 500; margin: 0 0 16px">
-        기록이 쌓일수록 더 또렷해져요. 지금은 4장의 낙서를 바탕으로 분석했어요.
+        기록이 쌓일수록 더 또렷해져요.<template v-if="stats.totalCount.value > 0"> 지금은 {{ stats.totalCount.value }}장의 낙서를 바탕으로 분석했어요.</template>
       </p>
 
       <!-- 오늘의 사고 리포트 -->
@@ -95,22 +116,47 @@ const emit = defineEmits(['new'])
           <div style="padding: 18px 20px 16px">
             <div style="font-size: 11px; font-weight: 700; color: #9a8a72; letter-spacing: 0.08em; margin-bottom: 10px">오늘의 사고 리포트</div>
             <div style="font-size: 13.5px; color: #3f372c; line-height: 1.7">
-              이번 주 마음 속 가장 많이 올라온 감정은 ‘<strong>불안</strong>’이에요.
-              ‘친구가 답장 안 함’ 같은 상황이 트리거가 되는 패턴이 보여요.
+              <template v-if="stats.loading.value">불러오는 중...</template>
+              <template v-else-if="stats.error.value">데이터를 불러오지 못했어요</template>
+              <template v-else-if="reportSummary">{{ reportSummary }}</template>
+              <template v-else>이번 주 아직 기록이 없어요. 지금 떠오르는 생각을 던져봐요.</template>
             </div>
-            <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap">
-              <span style="background: #fff3e0; border: 1.5px solid rgba(255,167,38,0.4); border-radius: 20px; padding: 5px 13px; font-size: 12px; font-weight: 700; color: #e65100">애정 불안 3회</span>
-              <span style="background: #e8f5e9; border: 1.5px solid rgba(76,175,80,0.4); border-radius: 20px; padding: 5px 13px; font-size: 12px; font-weight: 700; color: #2e7d32">인식 재구성 2회</span>
-              <span style="background: #e3f2fd; border: 1.5px solid rgba(33,150,243,0.4); border-radius: 20px; padding: 5px 13px; font-size: 12px; font-weight: 700; color: #0d47a1">행동 계획 1회</span>
+            <div v-if="!stats.loading.value && !stats.error.value && stats.weekEmotionTags.value.length" style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap">
+              <span
+                v-for="tag in stats.weekEmotionTags.value" :key="tag.cat"
+                :style="{
+                  background: tag.bg,
+                  border: '1.5px solid ' + tag.border,
+                  borderRadius: '20px',
+                  padding: '5px 13px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: tag.color,
+                }"
+              >{{ tag.ko }} {{ tag.count }}회</span>
             </div>
           </div>
         </SketchBox>
       </div>
 
       <div class="pat-grid">
-        <div style="grid-column: 1 / -1"><PatLoop /></div>
-        <PatEmotion />
-        <PatType />
+        <div style="grid-column: 1 / -1">
+          <PatLoop
+            :loop-data="stats.topInterpretation.value"
+            :loading="stats.loading.value"
+            :error="stats.error.value"
+          />
+        </div>
+        <PatEmotion
+          :emotion-mix="stats.emotionMix.value"
+          :loading="stats.loading.value"
+          :error="stats.error.value"
+        />
+        <PatType
+          :flow-type="stats.dominantFlowType.value"
+          :loading="stats.loading.value"
+          :error="stats.error.value"
+        />
       </div>
 
       <div style="margin-top: 14px">
@@ -118,7 +164,9 @@ const emit = defineEmits(['new'])
           <div style="padding: 14px 16px; display: flex; gap: 10px; align-items: flex-start">
             <span style="font-size: 18px">✦</span>
             <p style="font-size: 14px; line-height: 1.65; margin: 0; font-weight: 600; color: #7a5a1e">
-              '상대의 침묵'을 '거절'로 읽는 버릇이 반복돼요. 다음에 비슷한 순간이 오면, '다른 이유 3가지'부터 떠올려 보면 흐름이 달라질 수 있어요.
+              <template v-if="stats.loading.value">패턴을 분석하는 중...</template>
+              <template v-else-if="hintText">{{ hintText }}</template>
+              <template v-else>기록이 쌓일수록 나만의 사고 버릇이 보여요. 지금 떠오르는 생각을 던져봐요.</template>
             </p>
           </div>
         </SketchBox>
