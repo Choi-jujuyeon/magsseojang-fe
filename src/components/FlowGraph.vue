@@ -9,22 +9,32 @@ const props = defineProps({
   recommendations:   { type: Array,  default: () => [] },
   showRecommendations: { type: Boolean, default: false },
   triggerSegmentId:  { type: [String, Number], default: null },
+  compact:           { type: Boolean, default: false },
 });
 
 const popNode = ref(null);
 
 const TYPE_LAYOUT = {
-  fact:          { x: 14,  baseY: 85,  step: 95, max: 4 },
-  interpretation:{ x: 240, baseY: 65,  step: 95, max: 2 },
-  emotion:       { x: 240, baseY: 235, step: 95, max: 2 },
-  worry:         { x: 468, baseY: 65,  step: 95, max: 2 },
-  action_intent: { x: 468, baseY: 235, step: 95, max: 2 },
-  action:        { x: 468, baseY: 235, step: 95, max: 2 },
+  fact:          { x: 71,  baseY: 85,  step: 95, max: 4 },
+  interpretation:{ x: 334, baseY: 65,  step: 95, max: 2 },
+  emotion:       { x: 334, baseY: 235, step: 95, max: 2 },
+  worry:         { x: 597, baseY: 65,  step: 95, max: 2 },
+  action_intent: { x: 597, baseY: 235, step: 95, max: 2 },
+  action:        { x: 597, baseY: 235, step: 95, max: 2 },
 };
 
-const REC_X     = 696;
+const REC_X     = 860;
 const REC_BASE_Y = 40;
 const REC_STEP   = 120;
+
+const EMOTION_SUBTYPES = {
+  joy:      { ko: "기쁨",   color: "#f59e0b", soft: "#fef3c7" },
+  sadness:  { ko: "슬픔",   color: "#60a5fa", soft: "#dbeafe" },
+  anger:    { ko: "분노",   color: "#dc2626", soft: "#fee2e2" },
+  fear:     { ko: "두려움", color: "#7c3aed", soft: "#ede9fe" },
+  disgust:  { ko: "혐오",   color: "#78716c", soft: "#f5f5f4" },
+  surprise: { ko: "놀람",   color: "#0891b2", soft: "#cffafe" },
+};
 
 const GRAPH_NODES = computed(() => {
   const byType = {};
@@ -36,17 +46,20 @@ const GRAPH_NODES = computed(() => {
   const nodes = [];
   for (const [type, layout] of Object.entries(TYPE_LAYOUT)) {
     (byType[type] || []).slice(0, layout.max).forEach((seg, i) => {
+      const emotionMeta = type === "emotion" && seg.subtype ? EMOTION_SUBTYPES[seg.subtype] : null;
+      const typeLabel = emotionMeta ? emotionMeta.ko : (NODE_TYPES[type]?.ko ?? type);
       nodes.push({
-        id:      seg.id,
-        x:       layout.x,
-        y:       layout.baseY + i * layout.step,
-        lines:   wrapNodeText(seg.content),
-        type:    seg.type,
-        color:   NODE_TYPES[seg.type]?.color ?? "#b8a98c",
-        soft:    NODE_TYPES[seg.type]?.soft  ?? "#f5ead6",
-        hero:    seg.id === props.triggerSegmentId,
-        content: seg.content,
-        hint:    NODE_HINTS[seg.type] ?? "",
+        id:        seg.id,
+        x:         layout.x,
+        y:         layout.baseY + i * layout.step,
+        lines:     wrapNodeText(seg.content),
+        type:      seg.type,
+        typeLabel,
+        color:     emotionMeta?.color ?? NODE_TYPES[seg.type]?.color ?? "#b8a98c",
+        soft:      emotionMeta?.soft  ?? NODE_TYPES[seg.type]?.soft  ?? "#f5ead6",
+        hero:      seg.id === props.triggerSegmentId,
+        content:   seg.content,
+        hint:      NODE_HINTS[seg.type] ?? "",
       });
     });
   }
@@ -83,8 +96,13 @@ const legendItems = computed(() => {
   return items;
 });
 
-const vbWidth  = computed(() => props.showRecommendations && REC_NODES.value.length ? 920 : 680);
-const vbHeight = computed(() => 400);
+const vbWidth  = computed(() => props.showRecommendations && REC_NODES.value.length ? 1100 : 860);
+const vbHeight = computed(() => {
+  const allNodes = [...GRAPH_NODES.value, ...REC_NODES.value];
+  if (!allNodes.length) return 400;
+  const maxY = Math.max(...allNodes.map(n => n.y + (n.lines?.length > 1 ? 72 : 58)));
+  return Math.max(400, maxY + 30);
+});
 const viewBoxStr = computed(() => `0 0 ${vbWidth.value} ${vbHeight.value}`);
 
 // Edge path between two graph nodes (node center coords)
@@ -128,7 +146,7 @@ function closeModal() {
     <div class="fg-wrap">
       <template v-if="GRAPH_NODES.length">
         <svg
-          class="fg-svg"
+          :class="['fg-svg', { compact }]"
           :viewBox="viewBoxStr"
           role="img"
           aria-label="사고 흐름 구조 그래프"
@@ -187,7 +205,7 @@ function closeModal() {
             />
             <circle cx="20" cy="29" r="7" :fill="n.color" />
             <text x="35" :y="n.lines.length > 1 ? 23 : 25" class="fg-node-type" :fill="n.color">
-              {{ NODE_TYPES[n.type]?.ko ?? n.type }}
+              {{ n.typeLabel }}
             </text>
             <text x="35" :y="n.lines.length > 1 ? 41 : 44" class="fg-node-text">
               <tspan v-for="(line, li) in n.lines" :key="li" :x="35" :dy="li === 0 ? 0 : 16">{{ line }}</tspan>

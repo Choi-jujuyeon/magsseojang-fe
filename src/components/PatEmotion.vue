@@ -12,7 +12,7 @@ defineProps({
 <template>
   <SketchBox fill="var(--card)" :radius="18" filter="wobB" :sw="2.4" style="height: 100%">
     <div style="padding: 16px 18px">
-      <div style="font-size: 12.5px; color: var(--ink-soft); font-weight: 700; margin-bottom: 12px">이번 주 감정 비율</div>
+      <div style="font-size: 14px; color: var(--ink-soft); font-weight: 700; margin-bottom: 12px">이번 주 감정 비율</div>
       <template v-if="loading">
         <div style="font-size: 13px; color: var(--ink-soft)">불러오는 중...</div>
       </template>

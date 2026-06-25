@@ -82,9 +82,11 @@ function pick(k) {
                 @click="pick(k)"
               >
                 <SketchBox :fill="sel === k ? optColors[k] : 'var(--card)'" :radius="18" :filter="optFilters[k]" :sw="2.6" style="height: 100%">
-                  <div style="padding: 16px 12px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px">
-                    <span class="hand" :style="{ fontSize: '16px', fontWeight: 700, color: sel === k ? '#fff' : optColors[k] }">{{ labels[k] }}</span>
-                    <span class="hand" :style="{ fontSize: '21px', color: sel === k ? '#fff' : '#3f372c', textAlign: 'center', lineHeight: 1.2, width: '100%' }">{{ o }}</span>
+                  <div style="padding: 16px 12px 14px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px">
+                    <span class="hand" :style="{ fontSize: '16px', fontWeight: 700, color: sel === k ? '#fff' : optColors[k], flexShrink: 0 }">{{ labels[k] }}</span>
+                    <div style="flex: 1; display: flex; align-items: center; justify-content: center">
+                      <span class="hand" :style="{ fontSize: '21px', color: sel === k ? '#fff' : '#3f372c', textAlign: 'center', lineHeight: 1.2, width: '100%' }">{{ o }}</span>
+                    </div>
                   </div>
                 </SketchBox>
               </button>

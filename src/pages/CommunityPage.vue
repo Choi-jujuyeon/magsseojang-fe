@@ -521,7 +521,7 @@ function nextSpread() {
     <div class="bk-header-wrap" style="position: relative; z-index: 1">
       <!-- 헤더 -->
       <div style="margin-bottom: 6px">
-        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">커뮤니티</h1>
+        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1; background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 4px 22px; display: inline-block">커뮤니티</h1>
       </div>
       <p style="font-size: 14.5px; color: var(--ink-soft); font-weight: 500; margin: 10px 0 22px; line-height: 1.6">친구들이 지금 어떤 생각을 쓰고 있는지 살짝 엿봐요</p>
 

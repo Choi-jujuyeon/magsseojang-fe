@@ -1,24 +1,19 @@
+const MAX_CHARS = 11; // 노드 너비(192) 안에 들어오는 한글 기준 최대 글자 수
+
 export function wrapNodeText(content) {
   const clean = (content ?? "").trim().replace(/\s+/g, " ");
-  if (clean.length <= 12) return [clean];
-  const half = Math.floor(clean.length / 2);
-  const after = clean.indexOf(" ", half);
-  const before = clean.lastIndexOf(" ", half);
-  let breakAt = -1;
-  if (after !== -1 && before !== -1) {
-    breakAt = Math.abs(after - half) <= Math.abs(before - half) ? after : before;
-  } else if (after !== -1) {
-    breakAt = after;
-  } else if (before !== -1) {
-    breakAt = before;
-  }
-  if (breakAt === -1) {
-    return [clean.slice(0, 12), clean.slice(12, 23) + (clean.length > 23 ? "..." : "")];
-  }
+  if (clean.length <= MAX_CHARS) return [clean];
+
+  // 첫 번째 줄: MAX_CHARS 이내 마지막 공백에서 자르기
+  let breakAt = clean.lastIndexOf(" ", MAX_CHARS);
+  if (breakAt <= 0) breakAt = MAX_CHARS; // 공백 없으면 강제 자르기
+
   const l1 = clean.slice(0, breakAt);
-  const rest = clean.slice(breakAt + 1);
-  if (rest.length > 12) return [l1, rest.slice(0, 11) + "..."];
-  return [l1, rest];
+  const rest = clean.slice(breakAt + (clean[breakAt] === " " ? 1 : 0)).trim();
+
+  // 두 번째 줄: MAX_CHARS 초과 시 잘라서 ... 붙이기
+  const l2 = rest.length > MAX_CHARS ? rest.slice(0, MAX_CHARS - 1) + "…" : rest;
+  return [l1, l2];
 }
 
 export function findLastMeaningfulNode(nodes, relations) {

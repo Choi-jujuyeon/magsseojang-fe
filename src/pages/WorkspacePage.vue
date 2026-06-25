@@ -71,6 +71,7 @@ const props = defineProps({
 });
 
 const text = ref(props.initialText);
+const originalText = ref("");
 const phase = ref("input"); // input | questions | loading | result
 const msg = ref(0);
 
@@ -79,7 +80,48 @@ const valid = computed(() => text.value.trim().length >= 6);
 const resultSegments = computed(() => {
   const segments = analysis.value.segments ?? [];
   if (!segments.length) return [{ content: text.value, type: null }];
-  return segments;
+  const emotionCat = analysis.value.emotionCategory ?? null;
+  return segments.map(s =>
+    s.type === 'emotion' && !s.subtype && emotionCat
+      ? { ...s, subtype: emotionCat }
+      : s
+  );
+});
+
+// 원문에서 segment 위치를 찾아 하이라이트 span 목록 생성
+const highlightedParts = computed(() => {
+  const full = originalText.value;
+  if (!full) return [];
+  const segments = (analysis.value.segments ?? []).filter(s => s.type);
+  if (!segments.length) return [{ text: full, type: null }];
+
+  // 각 segment를 원문에서 찾아 [start, end, type] 목록 구성
+  const matches = [];
+  let searchFrom = 0;
+  for (const seg of segments) {
+    // content 앞뒤 공백 제거 후 탐색
+    const needle = seg.content.trim();
+    let idx = full.indexOf(needle, searchFrom);
+    if (idx === -1) idx = full.indexOf(needle); // fallback: 전체 탐색
+    if (idx === -1) continue;
+    matches.push({ start: idx, end: idx + needle.length, type: seg.type, text: needle });
+    searchFrom = idx + needle.length;
+  }
+
+  if (!matches.length) return [{ text: full, type: null }];
+
+  // 겹치는 구간 제거 후 정렬
+  matches.sort((a, b) => a.start - b.start);
+  const parts = [];
+  let cursor = 0;
+  for (const m of matches) {
+    if (m.start < cursor) continue;
+    if (m.start > cursor) parts.push({ text: full.slice(cursor, m.start), type: null });
+    parts.push({ text: m.text, type: m.type });
+    cursor = m.end;
+  }
+  if (cursor < full.length) parts.push({ text: full.slice(cursor), type: null });
+  return parts;
 });
 
 const counts = computed(() => {
@@ -150,6 +192,7 @@ async function submit() {
   if (!valid.value) return;
 
   const dumpText = text.value.trim();
+  originalText.value = dumpText;
 
   analysis.value = {
     title: "",
@@ -301,11 +344,11 @@ function makeSummary(raw) {
 
     <div style="position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 44px 20px; box-sizing: border-box">
       <div style="position: relative; z-index: 1; margin-bottom: 6px; flex-shrink: 0">
-        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">새로 쓰기</h1>
+        <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1; background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 4px 22px; display: inline-block">새로 쓰기</h1>
       </div>
 
       <!-- 결과 영역 -->
-      <div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
+      <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
         <!-- 대기 (실선 박스) -->
         <div
           v-if="phase === 'input' || phase === 'questions'"
@@ -338,24 +381,25 @@ function makeSummary(raw) {
         </SketchBox>
 
         <!-- 결과 -->
-        <div v-else class="screen-anim">
+        <div v-else class="screen-anim" style="flex: 1; min-height: 0; display: flex; flex-direction: column">
           <!-- 결과 전체 박스 -->
           <div
             style="
               border: 2.5px solid var(--line);
               border-radius: 22px;
               background: var(--paper);
-              padding: 24px 20px 28px;
+              padding: 16px 20px 20px;
               margin-top: 8px;
               display: flex;
               flex-direction: column;
               position: relative;
               width: 100%;
-              overflow: hidden;
+              flex: 1;
+              min-height: 0;
             "
           >
             <!-- 내가 던진 생각 -->
-            <div style="box-shadow: rgba(63, 55, 44, 0.28) 4px 5px 0; border-radius: 18px">
+            <div style="box-shadow: rgba(63, 55, 44, 0.28) 4px 5px 0; border-radius: 18px; flex-shrink: 0; max-height: 38%; overflow-y: auto">
               <SketchBox fill="var(--card)" :radius="22" filter="wobC" :sw="2.8">
                 <div style="padding: 18px 20px">
                   <div class="hand" style="font-size: 18px; margin-bottom: 10px; color: var(--ink-soft)">내가 던진 생각</div>
@@ -370,9 +414,7 @@ function makeSummary(raw) {
                           padding: '2px 4px',
                           borderBottom: `2.5px solid ${NODE_TYPES[s.type].color}`,
                         }"
-                      >
-                        {{ s.content }}
-                      </span>
+                      >{{ s.content }}</span>
                     </template>
                   </p>
                   <SketchBox fill="#fff3d6" :radius="14" filter="wobD" :sw="2">
@@ -391,16 +433,19 @@ function makeSummary(raw) {
             </div>
 
             <!-- 사고 흐름 -->
-            <div style="margin-top: 20px">
-              <SketchBox fill="var(--card)" :radius="22" filter="wobA" :sw="2.8">
-                <div style="padding: 18px 20px">
+            <div style="margin-top: 16px; flex: 1; min-height: 0; display: flex; flex-direction: column">
+              <SketchBox fill="var(--card)" :radius="22" filter="wobA" :sw="2.8" style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+                <div style="padding: 18px 20px; flex: 1; min-height: 0; display: flex; flex-direction: column">
                   <div class="hand" style="font-size: 23px; white-space: nowrap; margin-bottom: 2px">사고 흐름</div>
                   <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-bottom: 12px">Node-Relation 연결 구조 · 노드를 누르면 자세히 볼 수 있어요</div>
-                  <FlowGraph
-                    :segments="resultSegments"
-                    :relations="analysis.relations"
-                    :show-recommendations="false"
-                  />
+                  <div style="flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden">
+                    <FlowGraph
+                      :segments="resultSegments"
+                      :relations="analysis.relations"
+                      :show-recommendations="false"
+                      :compact="true"
+                    />
+                  </div>
                 </div>
               </SketchBox>
             </div>

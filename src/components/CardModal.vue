@@ -24,36 +24,35 @@ function toggleBookmark() {
 
 <template>
   <div class="modal-bg" @click="emit('close')">
-    <div style="width: 100%; max-width: 440px; animation: popIn 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.2) both" @click.stop>
+    <div style="width: 100%; max-width: 440px; animation: popIn 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; position: relative" @click.stop>
+      <!-- 닫기 버튼 -->
+      <button class="cm-close hand" @click="emit('close')">&#x2715;</button>
+      <!-- 북마크 탭 -->
+      <button class="cm-bookmark" :class="{ on: starred }" @click.stop="toggleBookmark">
+        <svg width="32" height="46" viewBox="0 0 24 36" fill="none">
+          <path
+            d="M3 0 L21 0 Q23 0 23 2 L23 35 L12 27 L1 35 L1 2 Q1 0 3 0 Z"
+            :fill="starred ? '#e8763c' : 'var(--card)'"
+            :stroke="starred ? '#e8763c' : '#3f372c'"
+            stroke-width="2"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
       <SketchBox fill="var(--card)" :radius="24" filter="wobC" :sw="3">
         <div style="padding: 24px 24px 26px; position: relative; overflow: hidden">
           <div style="position: absolute; right: -10px; top: -8px; opacity: 0.25">
             <Doodles type="spiral" :size="70" :color="m().color" />
           </div>
-          <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px">
+          <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 16px">
             <span class="hand" style="font-size: 22px">오늘의 한 장</span>
-            <button
-              @click.stop="toggleBookmark"
-              style="background: none; border: none; cursor: pointer; padding: 2px; line-height: 0; transition: transform 0.15s"
-              :style="{ transform: starred ? 'scale(1.15)' : 'scale(1)' }"
-            >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 2 L14.9 9.1 L22.5 9.7 L17 14.5 L18.7 22 L12 18 L5.3 22 L7 14.5 L1.5 9.7 L9.1 9.1 Z"
-                  :fill="starred ? '#e8763c' : 'none'"
-                  :stroke="starred ? '#e8763c' : '#b8a98c'"
-                  stroke-width="1.8"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </button>
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center">
             <span class="hand" style="font-size: 19px; color: var(--ink-soft)">{{ card.date }}</span>
-            <img v-if="card.emotionImage" :src="card.emotionImage" alt="" style="width: 34px; height: 34px; object-fit: contain" />
-            <span v-else :style="{ width: '16px', height: '16px', borderRadius: '50%', background: m().color }" />
           </div>
-          <div style="display: flex; gap: 7px; flex-wrap: wrap; margin: 12px 0 14px">
+          <div style="display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin: 12px 0 14px">
+            <img v-if="card.emotionImage" :src="card.emotionImage" alt="" style="width: 30px; height: 30px; object-fit: contain" />
             <TagChip v-for="t in card.tags" :key="t" color="#7a64bf">{{ t }}</TagChip>
           </div>
           <span style="font-size: 12.5px; color: var(--ink-soft); font-weight: 700; white-space: nowrap">오늘의 사고 패턴 한 줄</span>
@@ -85,3 +84,36 @@ function toggleBookmark() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.cm-close {
+  position: absolute;
+  top: -19px;
+  right: -19px;
+  z-index: 10;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
+}
+.cm-close:hover { background: #f0e8d4; }
+
+.cm-bookmark {
+  position: absolute;
+  top: 0;
+  right: 50px;
+  z-index: 10;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  line-height: 0;
+  filter: drop-shadow(1px 2px 3px rgba(0,0,0,0.2));
+  transition: transform 0.2s;
+}
+.cm-bookmark.on svg path { filter: drop-shadow(0 0 4px rgba(232,118,60,0.4)); }
+</style>

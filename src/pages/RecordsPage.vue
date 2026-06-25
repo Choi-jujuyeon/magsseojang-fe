@@ -1,7 +1,7 @@
 <script setup>
 // 내 기록 — 오늘의 기분 + 이만큼만 해볼까요(체크 토글) + 내 낙서장
 import { fetchFlows } from "../api/flow";
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import SketchBox from "../components/SketchBox.vue";
 import Doodles from "../components/Doodles.vue";
 import ActionIcon from "../components/ActionIcon.vue";
@@ -198,10 +198,18 @@ function getEmotionCategoryFromKeyword(keyword) {
   const trimmed = keyword.trim();
   return EMOTION_SEARCH_MAP[trimmed] ?? null;
 }
+const filterOpen = ref(false);
 function selectEmotionFilter(emotion) {
   selectedEmotion.value = selectedEmotion.value === emotion ? "" : emotion;
+  filterOpen.value = false;
   loadFlows();
 }
+
+const PAGE_SIZE = 8;
+const currentPage = ref(1);
+const totalPages = computed(() => Math.max(1, Math.ceil(list.value.length / PAGE_SIZE)));
+const pagedList = computed(() => list.value.slice((currentPage.value - 1) * PAGE_SIZE, currentPage.value * PAGE_SIZE));
+watch(list, () => { currentPage.value = 1; });
 </script>
 
 <template>
@@ -209,10 +217,11 @@ function selectEmotionFilter(emotion) {
     <ScatterBg :items="SCATTER" full-width />
     <!-- 페이지 제목 -->
     <div style="position: relative; z-index: 1; margin-bottom: 20px">
-      <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">내 기록</h1>
+      <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1; background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 4px 22px; display: inline-block">내 기록</h1>
     </div>
     <!-- 상단: 오늘의 기분 (30%) + 이만큼만 해볼까요 (70%) -->
-    <div class="rec-top" style="margin-bottom: 28px; display: flex; gap: 16px; align-items: stretch; position: relative; z-index: 1">
+    <SketchBox fill="var(--card)" :radius="22" filter="wobC" :sw="2.4" style="margin-bottom: 28px; position: relative; z-index: 1">
+    <div class="rec-top" style="padding: 20px 22px; display: flex; gap: 16px; align-items: stretch">
       <!-- 오늘의 기분 -->
       <div style="flex: 0 0 calc(30% - 8px); display: flex; flex-direction: column">
         <div class="hand" style="font-size: 26px; margin-bottom: 4px; padding-left: 2px; line-height: 1.2">오늘의 기분</div>
@@ -273,12 +282,14 @@ function selectEmotionFilter(emotion) {
         </div>
       </div>
     </div>
+    </SketchBox>
 
     <!-- 내 막써장 -->
-    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: relative; z-index: 1">
+    <SketchBox fill="var(--card)" :radius="22" filter="wobC" :sw="2.4" style="margin-top: 8px; position: relative; z-index: 1">
+    <div style="padding: 20px 22px 24px">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
       <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">내 막써장</h1>
-      <span style="font-size: 14px; color: var(--ink-soft); font-weight: 600; align-self: flex-end; margin-bottom: 4px">· {{ tab === "book" ? "북마크" : "모두" }} {{ flowCards.length }}장</span>
-      <div style="margin-left: auto; display: flex; gap: 8px">
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 12px">
         <button
           v-for="[k, lb] in [
             ['all', '전체'],
@@ -295,27 +306,54 @@ function selectEmotionFilter(emotion) {
         </button>
       </div>
     </div>
-    <div class="record-search-row">
-      <!-- 왼쪽 2/3 검색창 -->
-      <div class="record-search-left">
-        <input v-model="searchKeyword" class="record-search-input" placeholder="제목, 내용, #감정으로 검색해보세요" @keyup.enter="searchFlows" />
-
-        <button class="record-search-button tap" @click="searchFlows">검색</button>
-
-        <button v-if="searchKeyword || selectedEmotion" class="record-clear-button tap" @click="clearSearch">초기화</button>
+    <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0; position: relative">
+      <!-- 검색창 필 -->
+      <div style="display: flex; align-items: center; gap: 8px; background: var(--card); border: 2px solid var(--ink); border-radius: 999px; padding: 6px 6px 6px 20px; width: 100%; max-width: 520px; box-sizing: border-box">
+        <input
+          v-model="searchKeyword"
+          class="record-search-input"
+          placeholder="제목, 내용, #감정으로 검색해보세요"
+          style="border: none; background: transparent; outline: none; flex: 1; font-size: 14px; font-family: inherit; color: var(--ink); min-width: 0"
+          @keyup.enter="searchFlows"
+        />
+        <button v-if="searchKeyword || selectedEmotion" class="record-clear-button tap" style="background: none; border: none; cursor: pointer; font-size: 13px; color: var(--ink-soft); font-weight: 600; padding: 0 4px" @click="clearSearch">✕</button>
+        <button class="tap" style="background: var(--ink); color: #fff; border: none; cursor: pointer; border-radius: 999px; padding: 6px 18px; font-size: 14px; font-weight: 700; font-family: inherit; white-space: nowrap" @click="searchFlows">검색</button>
       </div>
 
-      <!-- 오른쪽 1/3 감정 필터 -->
-      <div class="record-emotion-filter">
+      <!-- 감정 필터 원형 버튼 -->
+      <div style="position: relative">
         <button
-          v-for="emotion in EMOTION_FILTERS"
-          :key="emotion.value"
-          class="emotion-filter-chip tap"
-          :class="{ active: selectedEmotion === emotion.value }"
-          @click="selectEmotionFilter(emotion.value)"
+          class="tap"
+          :style="{
+            width: '40px', height: '40px', borderRadius: '50%',
+            border: '2px solid var(--ink)',
+            background: selectedEmotion ? 'var(--ink)' : 'var(--card)',
+            color: selectedEmotion ? '#fff' : 'var(--ink)',
+            cursor: 'pointer', fontSize: '18px', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          }"
+          @click="filterOpen = !filterOpen"
+        >☰</button>
+
+        <!-- 드롭다운 -->
+        <div
+          v-if="filterOpen"
+          style="position: absolute; top: 50px; right: 0; background: var(--card); border: 2px solid var(--ink); border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 100; min-width: 120px; box-shadow: 3px 4px 0 rgba(63,55,44,0.15)"
         >
-          #{{ emotion.label }}
-        </button>
+          <button
+            v-for="emotion in EMOTION_FILTERS"
+            :key="emotion.value"
+            class="tap"
+            :style="{
+              background: selectedEmotion === emotion.value ? 'var(--ink)' : 'transparent',
+              color: selectedEmotion === emotion.value ? '#fff' : 'var(--ink)',
+              border: 'none', borderRadius: '999px', padding: '6px 14px',
+              fontSize: '14px', fontWeight: 700, cursor: 'pointer',
+              textAlign: 'left', fontFamily: 'inherit',
+            }"
+            @click="selectEmotionFilter(emotion.value)"
+          >#{{ emotion.label }}</button>
+        </div>
       </div>
     </div>
     <div v-if="loading" style="text-align: center; padding: 48px 0; color: var(--ink-soft); font-weight: 700">기록을 불러오는 중이에요...</div>
@@ -324,16 +362,71 @@ function selectEmotionFilter(emotion) {
       {{ errorMessage }}
     </div>
     <div v-else-if="list.length" class="cards-grid" style="margin-top: 22px; position: relative; z-index: 1">
-      <MiniCard v-for="c in list" :key="c.flowId || c.id" :card="c" clickable @click="openRecordCard(c)" />
+      <MiniCard v-for="c in pagedList" :key="c.flowId || c.id" :card="c" clickable @click="openRecordCard(c)" />
+    </div>
+    <div v-if="list.length && totalPages > 1" style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px">
+      <button class="rec-page-btn hand" :disabled="currentPage === 1" @click="currentPage--">‹</button>
+      <div style="display: flex; gap: 6px; align-items: center">
+        <button
+          v-for="p in totalPages"
+          :key="p"
+          class="rec-page-dot"
+          :class="{ active: currentPage === p }"
+          @click="currentPage = p"
+        />
+      </div>
+      <button class="rec-page-btn hand" :disabled="currentPage === totalPages" @click="currentPage++">›</button>
     </div>
     <div v-else style="text-align: center; padding: 70px 0; opacity: 0.85">
       <Doodles type="heart" :size="52" color="#d8c9a6" />
       <p style="font-size: 16px; color: var(--ink-soft); margin-top: 12px; font-weight: 600">아직 북마크한 카드가 없어요.</p>
     </div>
+    </div>
+    </SketchBox>
   </div>
 </template>
 
 <style scoped>
+.rec-page-btn {
+  background: none;
+  border: 2px solid #d4cfc8;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: border-color 0.15s, background 0.15s;
+}
+.rec-page-btn:hover:not(:disabled) {
+  background: #fff;
+  border-color: #b8a98c;
+}
+.rec-page-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.rec-page-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d4cfc8;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s, transform 0.15s;
+}
+.rec-page-dot.active {
+  background: #c75e28;
+  transform: scale(1.3);
+}
+.rec-page-dot:hover:not(.active) {
+  background: #b8a98c;
+}
 @media (max-width: 800px) {
   .rec-top {
     flex-direction: column !important;

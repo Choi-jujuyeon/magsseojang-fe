@@ -56,7 +56,6 @@ function formatDate(value) {
 }
 
 const segments = computed(() => props.flow.segments ?? []);
-
 const relations = computed(() => props.flow.relations ?? []);
 
 // Node 유형 비율: 문장 유형 기준 (segment type count / total segments)
@@ -67,14 +66,18 @@ const NODE_RATIO = computed(() => {
     counts[segment.type] = (counts[segment.type] || 0) + 1;
   });
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
-  const order = ["interpretation", "worry", "fact", "emotion", "action", "action_intent"];
-  return order.map((type) => ({
-    type,
-    ko: NODE_TYPES[type]?.ko ?? type,
-    pct: total ? Math.round((counts[type] || 0) / total * 100) : 0,
-    count: counts[type] || 0,
-    color: NODE_TYPES[type]?.color ?? "#b8a98c",
-  }));
+  const order = ["interpretation", "worry", "fact", "emotion", "action_intent"];
+  const koOverride = { action_intent: "행동" };
+  return order
+    .map((type) => ({
+      type,
+      ko: koOverride[type] ?? NODE_TYPES[type]?.ko ?? type,
+      pct: total ? Math.round((counts[type] || 0) / total * 100) : 0,
+      count: counts[type] || 0,
+      total,
+      color: NODE_TYPES[type]?.color ?? "#b8a98c",
+    }))
+    .filter((r) => r.pct > 0);
 });
 
 const NODE_RATIO_ACTIVE = computed(() => NODE_RATIO.value.filter((r) => r.count > 0));
@@ -98,7 +101,8 @@ const RAW_SEGMENTS = computed(() => {
       type: segment.type,
     }));
   }
-  return [{ t: props.flow.dumpText ?? "", type: null }];
+  if (props.flow.dumpText) return [{ t: props.flow.dumpText, type: null }];
+  return [];
 });
 
 const TIMELINE = computed(() => {
@@ -136,7 +140,7 @@ const SEGMENT_LEGEND = [
   { ko: "해석", color: NODE_TYPES.interpretation.color },
   { ko: "감정", color: NODE_TYPES.emotion.color },
   { ko: "걱정", color: NODE_TYPES.worry.color },
-  { ko: "행동 의도", color: NODE_TYPES.action_intent.color },
+  { ko: "행동", color: NODE_TYPES.action_intent.color },
 ];
 
 const reportTitle = computed(() => {
@@ -181,24 +185,24 @@ const reportCallout = computed(() => {
     <div class="detail-wrap" @click.stop>
       <button class="dt-close hand" @click="emit('close')">&#x2715;</button>
       <!-- 북마크 탭 -->
-      <button
-        class="dt-star dt-bookmark-tab"
-        :class="{ on: starred }"
-        @click.stop="toggleBookmark"
-      >
-        <svg width="32" height="46" viewBox="0 0 24 36" fill="none">
-          <path
-            d="M3 0 L21 0 Q23 0 23 2 L23 35 L12 27 L1 35 L1 2 Q1 0 3 0 Z"
-            :fill="starred ? '#e8763c' : 'var(--card)'"
-            :stroke="starred ? '#e8763c' : '#3f372c'"
-            stroke-width="2"
-            stroke-linejoin="round"
-            stroke-linecap="round"
-          />
-        </svg>
-      </button>
       <div class="detail-modal">
         <div class="dm-border" />
+        <button
+          class="dt-star dt-bookmark-tab"
+          :class="{ on: starred }"
+          @click.stop="toggleBookmark"
+        >
+          <svg width="32" height="46" viewBox="0 0 24 36" fill="none">
+            <path
+              d="M3 0 L21 0 Q23 0 23 2 L23 35 L12 27 L1 35 L1 2 Q1 0 3 0 Z"
+              :fill="starred ? '#e8763c' : 'var(--card)'"
+              :stroke="starred ? '#e8763c' : '#3f372c'"
+              stroke-width="2"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
 
         <div ref="scrollEl" class="dt-scroll">
           <div class="dt-in">
@@ -229,7 +233,7 @@ const reportCallout = computed(() => {
                           <span class="dt-dot" :style="{ background: r.color }" />
                           <span class="dt-ratio-name">{{ r.ko }}</span>
                           <span class="dt-ratio-pct">{{ r.pct }}%</span>
-                          <span class="dt-ratio-avg">전체 {{ r.count }}개</span>
+                          <span class="dt-ratio-avg">{{ r.count }}/{{ r.total }}</span>
                         </div>
                       </div>
                     </template>
@@ -238,7 +242,7 @@ const reportCallout = computed(() => {
                 </div>
                 <div class="dt-head-divider" />
                 <div class="dt-head-right">
-                  <div class="dt-card-label">핵심 트리거</div>
+                  <div class="dt-card-title hand">핵심 트리거</div>
                   <div class="dt-card-sublabel">연결 관계 기준</div>
                   <template v-if="!relations.length && !flow.coreTrigger">
                     <p class="dt-trigger-desc" style="margin-top: 8px">아직 연결 정보가 부족해요. 생각 조각들이 더 연결되면 핵심 트리거를 찾을 수 있어요.</p>
@@ -248,7 +252,7 @@ const reportCallout = computed(() => {
                       {{ flow.coreTriggerRatio ?? triggerPct }}
                       <span class="pct">%</span>
                     </div>
-                    <div class="dt-trigger-quote hand">"{{ shortText(flow.coreTrigger || triggerSegment?.content, 18) }}"</div>
+                    <div class="dt-trigger-quote hand">"{{ flow.coreTrigger || triggerSegment?.content }}"</div>
                     <p class="dt-trigger-desc">이 표현에서 여러 생각 조각이 이어졌어요. 전체 연결 중 {{ flow.coreTriggerRatio ?? triggerPct }}%가 이 지점과 닿아 있어요.</p>
                   </template>
                 </div>
@@ -260,6 +264,7 @@ const reportCallout = computed(() => {
               <div class="dt-pad">
                 <div class="dt-card-title hand">사고 흐름 구조</div>
                 <div class="dt-card-sub">AI가 추론한 Node·Relation 연결 지도 · 노드를 누르면 자세히 볼 수 있어요</div>
+                <div style="border-bottom: 2px solid #e8e0d4; margin: 10px 0 14px" />
                 <FlowGraph
                   :segments="segments"
                   :relations="relations"
@@ -274,23 +279,25 @@ const reportCallout = computed(() => {
             <div class="dt-row3">
               <SketchBox fill="var(--card)" :radius="20" filter="wobC" :sw="2.4">
                 <div class="dt-pad">
-                  <div class="dt-card-label">입력 원문·표현 유형 분류</div>
+                  <div class="dt-card-title hand">입력 원문·표현 유형 분류</div>
                   <template v-if="RAW_SEGMENTS.length && RAW_SEGMENTS.some((s) => s.t)">
-                    <p class="dt-raw">
-                      <template v-for="(s, i) in RAW_SEGMENTS" :key="i">
-                        <span v-if="!s.type">{{ s.t }}</span>
-                        <span
-                          v-else
-                          :style="{
-                            background: NODE_TYPES[s.type] ? NODE_TYPES[s.type].soft : '#f5ead6',
-                            borderRadius: '6px',
-                            padding: '2px 4px',
-                            borderBottom: '2.5px solid ' + (NODE_TYPES[s.type] ? NODE_TYPES[s.type].color : '#b8a98c'),
-                          }"
-                        >{{ s.t }}</span>
-                      </template>
-                    </p>
-                    <div class="dt-legend" style="margin-top: 14px">
+                    <div class="dt-raw-wrap">
+                      <p class="dt-raw">
+                        <template v-for="(s, i) in RAW_SEGMENTS" :key="i">
+                          <span v-if="!s.type">{{ s.t }}</span>
+                          <span
+                            v-else
+                            :style="{
+                              background: NODE_TYPES[s.type] ? NODE_TYPES[s.type].soft : '#f5ead6',
+                              borderRadius: '6px',
+                              padding: '2px 4px',
+                              borderBottom: '2.5px solid ' + (NODE_TYPES[s.type] ? NODE_TYPES[s.type].color : '#b8a98c'),
+                            }"
+                          >{{ s.t }}</span>
+                        </template>
+                      </p>
+                    </div>
+                    <div class="dt-legend" style="margin-top: 10px">
                       <span v-for="l in SEGMENT_LEGEND" :key="l.ko" class="dotchip" style="font-weight: 600">
                         <span class="dt-dot" :style="{ background: l.color }" />
                         <span style="font-size: 13px">{{ l.ko }}</span>
@@ -313,13 +320,15 @@ const reportCallout = computed(() => {
               <div style="position: relative; display: flex; flex-direction: column">
                 <SketchBox fill="var(--card)" :radius="20" filter="wobA" :sw="2.4">
                   <div class="dt-pad">
-                    <div class="dt-card-label">AI 분석 요약</div>
-                    <p class="dt-summary">
-                      {{ reportSummary }}
-                    </p>
-                    <SketchBox fill="#ede7f7" :radius="14" filter="wobD" :sw="2">
+                    <div class="dt-card-title hand">AI 분석 요약</div>
+                    <div class="dt-raw-wrap">
+                      <p class="dt-summary">
+                        {{ reportSummary }}
+                      </p>
+                    </div>
+                    <div style="margin-top: 10px; background: rgba(184, 169, 140, 0.15); border-radius: 14px;">
                       <div class="dt-callout">{{ reportCallout }}</div>
-                    </SketchBox>
+                    </div>
                   </div>
                 </SketchBox>
               </div>
@@ -415,7 +424,6 @@ const reportCallout = computed(() => {
   transition: transform 0.15s;
 }
 .dt-star:hover {
-  transform: scale(1.08);
 }
 .dt-star.on svg path {
   filter: drop-shadow(0 0 4px rgba(232, 118, 60, 0.4));
@@ -629,18 +637,30 @@ const reportCallout = computed(() => {
   text-align: right;
 }
 
-/* ③ — 두 상자 높이 동일 */
 .dt-row3 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 18px;
   align-items: stretch;
 }
-.dt-row3 > .sketch-box {
-  height: 100%;
+.dt-row3 > .sketch-box,
+.dt-row3 > div > .sketch-box {
+  height: 320px;
 }
 .dt-row3 .dt-pad {
   height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.dt-raw-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: 10px;
+  border: 2px solid #3f372c;
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-sizing: border-box;
 }
 .dt-raw {
   font-size: 14.5px;
@@ -694,7 +714,7 @@ const reportCallout = computed(() => {
   font-size: 13.5px;
   line-height: 1.65;
   font-weight: 600;
-  color: #5a4a8a;
+  color: var(--ink);
 }
 
 .dt-node-type {

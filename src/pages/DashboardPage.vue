@@ -80,14 +80,14 @@ const hintText = computed(() => {
   <div class="screen-anim" style="position: relative; min-height: calc(100vh - 130px);">
     <ScatterBg :items="SCATTER" full-width />
     <div style="position: relative; z-index: 1; margin-bottom: 6px">
-      <div style="font-size: 13px; color: var(--ink-soft); font-weight: 600; font-family: var(--hand); letter-spacing: 0.08em">{{ todayLabel }}</div>
-      <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">대시보드</h1>
+      <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1; background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 4px 22px; display: inline-block">대시보드</h1>
     </div>
 
     <!-- 히어로 CTA -->
     <div style="margin-top: 24px; position: relative; z-index: 1;">
       <SketchBox fill="#fff3d6" :radius="26" filter="wobC" :sw="2.8">
-        <div class="dash-hero-inner" style="padding: 30px 34px; position: relative;">
+        <div class="dash-hero-inner" style="padding: 30px 34px; position: relative">
+          <div style="position: absolute; inset: 0; pointer-events: none; z-index: 2; background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.18) 27px, rgba(160,130,80,0.18) 28px)" />
           <div style="flex: 1; min-width: 0">
             <div class="hand" style="font-size: 24px; color: var(--ink-soft); font-weight: 400; white-space: nowrap">머릿속이 시끄러울 땐</div>
             <div class="hand" style="font-size: clamp(30px, 3.4vw, 42px); margin: 2px 0 18px; white-space: nowrap">그냥 여기다 던져요</div>
@@ -101,21 +101,35 @@ const hintText = computed(() => {
     </div>
 
     <!-- AI가 본 내 사고 버릇 -->
-    <div style="margin-top: 40px; position: relative; z-index: 1;">
-      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 18px">
-        <Doodles type="sparkle" :size="26" color="#7a64bf" />
-        <h2 class="hand" style="font-size: 26px; margin: 0">AI가 본 내 사고 버릇</h2>
+    <SketchBox fill="var(--card)" :radius="24" filter="wobC" :sw="2.6" style="margin-top: 40px; position: relative; z-index: 1;">
+    <div style="padding: 24px 28px 26px;">
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px">
+        <h2 class="hand" style="font-size: 26px; margin: 0; position: relative; display: inline-block">
+          AI가 본 내 사고 버릇
+          <svg viewBox="0 0 120 6" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" style="position: absolute; left: 0; bottom: -6px; width: 100%; overflow: visible">
+            <path d="M2 4 Q30 1 60 3.5 Q90 6 118 2" stroke="#e8763c" stroke-width="2.5" fill="none" stroke-linecap="round" />
+          </svg>
+        </h2>
       </div>
-      <p style="font-size: 14px; color: var(--ink-soft); font-weight: 500; margin: 0 0 16px">
-        기록이 쌓일수록 더 또렷해져요.<template v-if="stats.totalCount.value > 0"> 지금은 {{ stats.totalCount.value }}장의 낙서를 바탕으로 분석했어요.</template>
+      <p class="hand" style="font-size: 17px; color: var(--ink-soft); font-weight: 700; margin: 0 0 16px">
+        기록이 쌓일수록 더 또렷해져요.<template v-if="stats.totalCount.value > 0"> 지금은 <span style="font-size: 22px">{{ stats.totalCount.value }}장</span>의 낙서를 바탕으로 분석했어요.</template>
       </p>
+      <!-- 구분선 -->
+      <div style="margin: 0 0 20px">
+        <svg viewBox="0 0 600 8" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: 10px; display: block; overflow: visible">
+          <path d="M2 4 Q75 1 150 4 Q225 7 300 4 Q375 1 450 4 Q525 7 598 3" stroke="var(--line)" stroke-width="2" fill="none" stroke-linecap="round" />
+        </svg>
+      </div>
+
+      <!-- 구분선 아래 공책 줄 배경 영역 -->
+      <div style="background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.18) 27px, rgba(160,130,80,0.18) 28px); border-radius: 12px; padding: 4px 0 8px; margin-bottom: 4px">
 
       <!-- 오늘의 사고 리포트 -->
       <div style="margin-bottom: 16px; position: relative; box-shadow: rgba(63,55,44,0.2) 3px 4px 0; border-radius: 18px">
         <SketchBox fill="#fffaf0" :radius="18" filter="wobC" :sw="2.2">
           <div style="padding: 18px 20px 16px">
-            <div style="font-size: 11px; font-weight: 700; color: #9a8a72; letter-spacing: 0.08em; margin-bottom: 10px">오늘의 사고 리포트</div>
-            <div style="font-size: 13.5px; color: #3f372c; line-height: 1.7">
+            <div style="font-size: 14px; font-weight: 700; color: #9a8a72; letter-spacing: 0.08em; margin-bottom: 10px">오늘의 사고 리포트</div>
+            <div style="font-size: 13.5px; color: #3f372c; line-height: 1.7; font-weight: 700">
               <template v-if="stats.loading.value">불러오는 중...</template>
               <template v-else-if="stats.error.value">데이터를 불러오지 못했어요</template>
               <template v-else-if="reportSummary">{{ reportSummary }}</template>
@@ -171,6 +185,9 @@ const hintText = computed(() => {
           </div>
         </SketchBox>
       </div>
+
+      </div><!-- /공책 줄 배경 영역 -->
     </div>
+    </SketchBox>
   </div>
 </template>
