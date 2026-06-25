@@ -220,7 +220,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
       <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1; background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 4px 22px; display: inline-block">내 기록</h1>
     </div>
     <!-- 상단: 오늘의 기분 (30%) + 이만큼만 해볼까요 (70%) -->
-    <SketchBox fill="repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px), #fffaf0" :radius="22" filter="wobC" :sw="2.4" style="margin-bottom: 28px; position: relative; z-index: 1">
+    <SketchBox fill="repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px) 0 56px, #fffaf0" :radius="22" filter="wobC" :sw="2.4" style="margin-bottom: 28px; position: relative; z-index: 1">
     <div class="rec-top" style="padding: 20px 22px; display: flex; gap: 16px; align-items: stretch">
       <!-- 오늘의 기분 -->
       <div style="flex: 0 0 calc(30% - 8px); display: flex; flex-direction: column">
