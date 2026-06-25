@@ -310,6 +310,9 @@ async function finishFlow() {
     }
   }
 
+  if (analysis.value.actionSuggestion) {
+    localStorage.setItem('msj-latest-action', analysis.value.actionSuggestion);
+  }
   phase.value = "result";
   emit("end");
 }

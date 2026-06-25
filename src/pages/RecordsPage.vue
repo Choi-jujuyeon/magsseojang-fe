@@ -127,9 +127,15 @@ async function loadFlows(page = 1) {
   }
 }
 onMounted(() => loadFlows(1));
+/* 최신 액션 제안 — 새로 쓰기 분석 완료 시 저장됨 */
+const latestAction = localStorage.getItem('msj-latest-action');
+const displayActions = latestAction
+  ? [{ icon: 'send', title: latestAction, desc: '가장 최근 분석에서 제안된 행동이에요.', isLatest: true }, ...ACTIONS.slice(0, 2)]
+  : ACTIONS;
+
 /* 액션 체크 토글 — localStorage 유지, 완료 항목 맨 아래로 */
 const checkKey = (a) => "mssj-check-" + a.title.substring(0, 30);
-const checked = ref(ACTIONS.map((a) => localStorage.getItem(checkKey(a)) === "1"));
+const checked = ref(displayActions.map((a) => localStorage.getItem(checkKey(a)) === "1"));
 
 function toggle(i) {
   checked.value[i] = !checked.value[i];
@@ -137,7 +143,7 @@ function toggle(i) {
 }
 
 const sortedActions = computed(() => {
-  const items = ACTIONS.map((a, i) => ({ ...a, i }));
+  const items = displayActions.map((a, i) => ({ ...a, i }));
   return [...items.filter((x) => !checked.value[x.i]), ...items.filter((x) => checked.value[x.i])];
 });
 
@@ -263,12 +269,15 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
                   </SketchBox>
                 </div>
                 <div style="flex: 1">
-                  <p
-                    class="hand"
-                    :style="{ fontSize: '20px', margin: '0', lineHeight: '1.25', textDecoration: checked[a.i] ? 'line-through' : 'none', color: checked[a.i] ? 'var(--ink-soft)' : 'var(--ink)' }"
-                  >
-                    {{ a.title }}
-                  </p>
+                  <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+                    <p
+                      class="hand"
+                      :style="{ fontSize: '20px', margin: '0', lineHeight: '1.25', textDecoration: checked[a.i] ? 'line-through' : 'none', color: checked[a.i] ? 'var(--ink-soft)' : 'var(--ink)' }"
+                    >
+                      {{ a.title }}
+                    </p>
+                    <span v-if="a.isLatest" style="font-size: 10px; font-weight: 700; background: #e8763c; color: #fff; border-radius: 999px; padding: 2px 7px; white-space: nowrap">최신</span>
+                  </div>
                   <p style="font-size: 12.5px; color: var(--ink-soft); margin: 3px 0 0; line-height: 1.5; font-weight: 500">{{ a.desc }}</p>
                 </div>
                 <span class="mssj-check-icon" :class="{ checked: checked[a.i] }">
