@@ -285,7 +285,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
     </SketchBox>
 
     <!-- 내 막써장 -->
-    <SketchBox fill="repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px), #fffaf0" :radius="22" filter="wobC" :sw="2.4" style="margin-top: 8px; position: relative; z-index: 1">
+    <SketchBox fill="#fffaf0" :radius="22" filter="wobC" :sw="2.4" style="margin-top: 8px; position: relative; z-index: 1">
     <div style="padding: 20px 22px 24px">
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
       <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">내 막써장</h1>
@@ -356,6 +356,8 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
         </div>
       </div>
     </div>
+    <!-- 검색바 아래 공책 줄 배경 영역 -->
+    <div style="background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px); border-radius: 12px; padding: 0 0 4px; margin-top: 4px">
     <div v-if="loading" style="text-align: center; padding: 48px 0; color: var(--ink-soft); font-weight: 700">기록을 불러오는 중이에요...</div>
 
     <div v-else-if="errorMessage" style="text-align: center; padding: 48px 0; color: #e2553e; font-weight: 700">
@@ -364,22 +366,26 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
     <div v-else-if="flowCards.length" class="cards-grid" style="margin-top: 22px; position: relative; z-index: 1">
       <MiniCard v-for="c in flowCards" :key="c.flowId || c.id" :card="c" clickable @click="openRecordCard(c)" />
     </div>
-    <div v-if="flowCards.length && totalPages > 1" style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px">
-      <button class="rec-page-btn hand" :disabled="currentPage === 1" @click="loadFlows(currentPage - 1)">‹</button>
-      <div style="display: flex; gap: 6px; align-items: center">
-        <button
-          v-for="p in totalPages"
-          :key="p"
-          class="rec-page-dot"
-          :class="{ active: currentPage === p }"
-          @click="loadFlows(p)"
-        />
-      </div>
-      <button class="rec-page-btn hand" :disabled="currentPage === totalPages" @click="loadFlows(currentPage + 1)">›</button>
-    </div>
     <div v-else-if="!flowCards.length && !loading" style="text-align: center; padding: 70px 0; opacity: 0.85">
       <Doodles type="heart" :size="52" color="#d8c9a6" />
       <p style="font-size: 16px; color: var(--ink-soft); margin-top: 12px; font-weight: 600">아직 북마크한 카드가 없어요.</p>
+    </div>
+    </div><!-- /공책 줄 배경 영역 -->
+
+    <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; min-height: 40px">
+      <template v-if="totalPages > 1">
+        <button class="rec-page-btn hand" :disabled="currentPage === 1" @click="loadFlows(currentPage - 1)">‹</button>
+        <div style="display: flex; gap: 6px; align-items: center">
+          <button
+            v-for="p in totalPages"
+            :key="p"
+            class="rec-page-dot"
+            :class="{ active: currentPage === p }"
+            @click="loadFlows(p)"
+          />
+        </div>
+        <button class="rec-page-btn hand" :disabled="currentPage === totalPages" @click="loadFlows(currentPage + 1)">›</button>
+      </template>
     </div>
     </div>
     </SketchBox>
