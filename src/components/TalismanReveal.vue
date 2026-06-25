@@ -1,11 +1,30 @@
 <script setup>
 // 받은 부적 공개 — 화면이 까매지고 후광과 함께 부적이 나타남
-import Doodles from './Doodles.vue'
+import luckyAnger from '../assets/MSJ-lucky/anger-luck.png';
+import luckyDisgust from '../assets/MSJ-lucky/disgust-luck.png';
+import luckyFear from '../assets/MSJ-lucky/fear-luck.png';
+import luckyJoy from '../assets/MSJ-lucky/joy-luck.png';
+import luckySadness from '../assets/MSJ-lucky/sadness-luck.png';
+import luckySurprised from '../assets/MSJ-lucky/surprised-luck.png';
 
-defineProps({
+const LUCKY_BY_EMOTION = {
+  joy: luckyJoy,
+  sadness: luckySadness,
+  anger: luckyAnger,
+  fear: luckyFear,
+  disgust: luckyDisgust,
+  surprise: luckySurprised,
+};
+
+const props = defineProps({
   talisman: { type: Object, required: true },
 })
 const emit = defineEmits(['close'])
+
+function luckyImage(emotion) {
+  const key = String(emotion || '').toLowerCase();
+  return LUCKY_BY_EMOTION[key] || luckyJoy;
+}
 </script>
 
 <template>
@@ -17,18 +36,20 @@ const emit = defineEmits(['close'])
         <div class="tr-rays" />
         <div class="tr-rays tr-rays2" />
 
-        <!-- 부적 -->
+        <!-- 보낸 사람 -->
+        <p class="hand" style="font-size: 26px; color: #fff8e7; margin: -20px 0 16px; letter-spacing: .04em; text-shadow: 0 1px 10px rgba(0,0,0,.8), 0 2px 20px rgba(0,0,0,.5); position: relative; z-index: 2">
+          <span style="font-size: 34px; color: #ffd04a">{{ talisman.from }}</span>님이 보낸 부적
+        </p>
+
+        <!-- 부적 이미지 -->
         <div class="tr-charm">
-          <Doodles type="talisman" :size="128" />
+          <img :src="luckyImage(talisman.emotionCategory)" alt="부적" style="width: 280px; height: 280px; object-fit: contain" />
         </div>
 
         <!-- 글귀 -->
         <div class="tr-text">
-          <p class="hand" style="font-size: 15px; color: #ffd98a; margin: 0 0 6px; letter-spacing: .04em">
-            {{ talisman.from }}님이 보낸 부적
-          </p>
-          <p class="hand" style="font-size: 30px; color: #fff; margin: 0 0 18px; line-height: 1.3">
-            “{{ talisman.note }}”
+          <p class="hand tr-note">
+            "{{ talisman.note }}"
           </p>
           <button class="tr-btn hand" @click="emit('close')">부적북에 담기</button>
         </div>
@@ -72,8 +93,8 @@ const emit = defineEmits(['close'])
 
 /* 회전 광선 — conic 그라데이션을 흐릿하게 + 가장자리 페이드 */
 .tr-rays {
-  position: absolute; top: -150px; left: 50%; width: 520px; height: 520px;
-  margin-left: -260px; z-index: 1; border-radius: 50%;
+  position: absolute; top: -225px; left: 50%; width: 780px; height: 780px;
+  margin-left: -390px; z-index: 1; border-radius: 50%;
   background: repeating-conic-gradient(from 0deg,
     rgba(255,228,160,0) 0deg,
     rgba(255,228,160,.42) 3deg,
@@ -97,8 +118,8 @@ const emit = defineEmits(['close'])
 
 /* 부적 */
 .tr-charm {
-  position: relative; z-index: 2; line-height: 0;
-  filter: drop-shadow(0 0 18px rgba(255,210,110,.8));
+  position: relative; z-index: 2; line-height: 0; margin-top: 0;
+  filter: drop-shadow(0 0 24px rgba(255,210,110,.9));
   animation: trCharm .7s cubic-bezier(.2,.8,.3,1.5) both, trFloat 3.4s ease-in-out 0.7s infinite;
 }
 @keyframes trCharm {
@@ -113,10 +134,16 @@ const emit = defineEmits(['close'])
 /* 글귀 */
 .tr-text {
   position: relative; z-index: 2; text-align: center; margin-top: 22px;
-  max-width: 360px; padding: 0 20px;
+  max-width: 480px; padding: 0 32px;
   animation: trUp .5s ease .5s both;
 }
 @keyframes trUp { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+
+.tr-note {
+  font-size: 26px; color: #fff; margin: 0 0 18px; line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  text-shadow: 0 1px 10px rgba(0,0,0,.8), 0 2px 20px rgba(0,0,0,.5);
+}
 
 .tr-btn {
   border: 2.6px solid #fff3d6; background: #e8763c;

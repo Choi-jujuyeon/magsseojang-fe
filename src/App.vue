@@ -40,8 +40,7 @@ const recordsReloadKey = ref(0);
 
 const prefillText = ref(""); // 사이드바 빠른 던지기 → 워크스페이스
 
-// 받은 부적 (데모: 채린이 보낸 부적이 도착해 있음)
-const incomingTalisman = ref({ from: "채린", note: "오늘도 잘 버텼어!", color: "#ffd6e4", accent: "#e2553e" });
+const incomingTalisman = ref(null);
 const friendRequest = ref({ from: "지수" });
 const friendAccepted = ref(null);
 function acceptFriend(req) {
@@ -81,13 +80,22 @@ async function loadFriendRequests() {
     friendRequest.value = null;
   }
 }
+const talismanRevealQueue = [];
+function enqueueTalisman(item) {
+  talismanRevealQueue.push(item);
+  if (!revealing.value) showNextTalisman();
+}
+function showNextTalisman() {
+  if (!talismanRevealQueue.length) return;
+  incomingTalisman.value = talismanRevealQueue.shift();
+}
 function checkTalisman() {
-  route.value = "community";
   revealing.value = true;
 }
 function collectTalisman() {
   revealing.value = false;
   incomingTalisman.value = null;
+  showNextTalisman();
 }
 
 // 활동상태(presence) heartbeat — 로그인 상태에서 30초마다 호출해 친구들의 isActive 판단 근거가 된다.
@@ -130,6 +138,11 @@ async function pollTalismans(silent = false) {
       if (!silent) {
         const name = it?.senderName ?? it?.fromNickname ?? it?.nickname ?? "친구";
         showToast(`${name}님이 부적을 보냈어요`);
+        enqueueTalisman({
+          from: name,
+          note: it?.message ?? "",
+          emotionCategory: it?.emotionCategory ?? "",
+        });
       }
     }
   } catch {

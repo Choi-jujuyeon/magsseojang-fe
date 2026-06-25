@@ -190,14 +190,20 @@ const activeCountDisplay = computed(() => activeCount.value ?? activeFriends.val
 //   senderCount === 1 → "○○님이 부적을 보냈어요"
 //   senderCount  > 1 → "○○ 외 (N-1)명이 부적을 보냈어요"
 const talismanCards = computed(() =>
-  received.value.map((t, i) => {
-    const senderName = t.senderName ?? t.fromNickname ?? t.nickname ?? "친구";
+  [...received.value].sort((a, b) => {
+    const da = talismanDateKey(a) ?? "";
+    const db = talismanDateKey(b) ?? "";
+    return db.localeCompare(da); // 최신순
+  }).map((t, i) => {
+    const senderName = t.representativeNickname ?? t.senderName ?? t.fromNickname ?? t.nickname ?? "친구";
     const senderCount = t.senderCount ?? 1;
     const senderLabel = senderCount > 1 ? `${senderName} 외 ${senderCount - 1}명이 부적을 보냈어요` : `${senderName}님이 부적을 보냈어요`;
     const dateKey = talismanDateKey(t); // 읽음 처리(PATCH ?date=)에 쓰는 원본 날짜
     const emotion = t.emotionCategory ?? t.emotion ?? null;
     return {
       id: t.id ?? dateKey ?? i,
+      senderName,
+      senderCount,
       senderLabel,
       message: t.message || "오늘의 마음을 잘 기록한 것만으로도 충분히 의미 있어요.",
       image: luckyForEmotion(emotion, i), // 대표 감정 → 부적 용지
@@ -205,6 +211,7 @@ const talismanCards = computed(() =>
       dateKey,
       accent: "#c75e28",
       isRead: t.isRead ?? t.read ?? false,
+      senders: t.senders ?? [],
     };
   })
 );
@@ -214,9 +221,30 @@ function readCount(data) {
   if (typeof data === "number") return data;
   return data?.count ?? data?.activeCount ?? data?.active ?? null;
 }
+const MOCK_FRIENDS = [
+  { id: "m1", nickname: "지수", statusMessage: "오늘도 화이팅!", themeColor: "#ffd6e4", accentColor: "#e2553e", isActive: true, pendingReport: null },
+  { id: "m2", nickname: "민준", statusMessage: "커피 마시는 중", themeColor: "#d6e8ff", accentColor: "#3a7bd5", isActive: false, pendingReport: null },
+  { id: "m3", nickname: "예린", statusMessage: "산책 다녀왔어요", themeColor: "#d6ffd8", accentColor: "#2e8b57", isActive: true, pendingReport: null },
+  { id: "m4", nickname: "태양", statusMessage: "오늘 기분 최고", themeColor: "#fff3d6", accentColor: "#e8a800", isActive: true, pendingReport: null },
+  { id: "m5", nickname: "하늘", statusMessage: "글쓰기 중...", themeColor: "#e8d6ff", accentColor: "#7a64bf", isActive: false, pendingReport: null },
+  { id: "m6", nickname: "소율", statusMessage: "점심 뭐먹지", themeColor: "#ffecd6", accentColor: "#e8763c", isActive: true, pendingReport: null },
+  { id: "m7", nickname: "도현", statusMessage: "막써장 첫날!", themeColor: "#d6f0ff", accentColor: "#2196f3", isActive: false, pendingReport: { recordId: "r7" } },
+  { id: "m8", nickname: "나연", statusMessage: "생각 정리 중", themeColor: "#ffd6d6", accentColor: "#e2553e", isActive: true, pendingReport: null },
+  { id: "m9", nickname: "유진", statusMessage: "독서 타임", themeColor: "#d6ffe8", accentColor: "#2e8b57", isActive: false, pendingReport: null },
+  { id: "m10", nickname: "재원", statusMessage: "운동 다녀옴", themeColor: "#f0d6ff", accentColor: "#9c27b0", isActive: true, pendingReport: null },
+  { id: "m11", nickname: "수아", statusMessage: "오늘 날씨 좋다", themeColor: "#fffbd6", accentColor: "#c8a000", isActive: true, pendingReport: null },
+  { id: "m12", nickname: "정호", statusMessage: "배고프다", themeColor: "#d6e8d6", accentColor: "#4caf50", isActive: false, pendingReport: null },
+  { id: "m13", nickname: "다은", statusMessage: "음악 듣는 중", themeColor: "#ffd6f0", accentColor: "#e91e8c", isActive: true, pendingReport: null },
+  { id: "m14", nickname: "승민", statusMessage: "코딩하는 중", themeColor: "#d6deff", accentColor: "#3f51b5", isActive: false, pendingReport: { recordId: "r14" } },
+  { id: "m15", nickname: "채원", statusMessage: "맛있는 거 먹었다", themeColor: "#ffe8d6", accentColor: "#ff6b35", isActive: true, pendingReport: null },
+  { id: "m16", nickname: "현우", statusMessage: "낮잠 자고 싶다", themeColor: "#d6f5ff", accentColor: "#00bcd4", isActive: false, pendingReport: null },
+  { id: "m17", nickname: "아영", statusMessage: "일기 쓰는 중", themeColor: "#ffd6e8", accentColor: "#e91e63", isActive: true, pendingReport: null },
+  { id: "m18", nickname: "태민", statusMessage: "오늘도 수고했어", themeColor: "#e8ffd6", accentColor: "#8bc34a", isActive: false, pendingReport: null },
+];
+
 async function loadFriends() {
   const { data } = await fetchFriends();
-  friends.value = Array.isArray(data) ? data : [];
+  friends.value = [...(Array.isArray(data) ? data : []), ...MOCK_FRIENDS];
 }
 async function loadActiveCount() {
   try {
@@ -259,7 +287,7 @@ async function loadAll() {
   errorMsg.value = "";
   try {
     // 친구 목록은 핵심이라 실패하면 에러 화면, 나머지는 개별 try/catch로 조용히 처리.
-    await Promise.all([loadFriends(), loadActiveCount(), loadRequests(), loadCode()]);
+    await Promise.all([loadFriends(), loadActiveCount(), loadRequests(), loadCode(), loadReceived()]);
   } catch {
     errorMsg.value = "친구 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
   } finally {
@@ -418,6 +446,10 @@ function closeTalisman() {
 
 /* ──────────── 부적북(받은 부적) 모달 ──────────── */
 const showBook = ref(false);
+const openSendersId = ref(null); // 보낸 사람 드롭다운 열린 카드 id
+function toggleSenders(id) {
+  openSendersId.value = openSendersId.value === id ? null : id;
+}
 async function openBook() {
   showBook.value = true;
   currentSpread.value = 0;
@@ -457,6 +489,11 @@ async function confirmDelete() {
     deleting.value = false;
   }
 }
+
+/* ──────────── 친구 그리드 페이지네이션 ──────────── */
+const friendPage = ref(0);
+const totalFriendPages = computed(() => Math.max(1, Math.ceil(friendCards.value.length / 9)));
+const pagedFriends = computed(() => friendCards.value.slice(friendPage.value * 9, (friendPage.value + 1) * 9));
 
 /* ──────────── 부적북 페이지 ──────────── */
 const currentSpread = ref(0);
@@ -585,17 +622,31 @@ function nextSpread() {
         </SketchBox>
 
         <!-- 친구 그리드 -->
-        <div class="friends-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px">
-          <SketchBox v-for="(f, i) in friendCards" :key="f.id" fill="var(--card)" :radius="22" :filter="CARD_FILTERS[i % CARD_FILTERS.length]" :sw="2.6">
-            <div style="padding: 14px 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative">
+        <div style="margin-top: 20px; background: var(--card); border: 2.5px solid #3f372c; border-radius: 20px; padding: 16px 16px 14px; height: 710px; box-sizing: border-box; display: flex; flex-direction: column;">
+          <!-- 친구 목록 헤더 -->
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-shrink: 0; padding-bottom: 14px; border-bottom: 2px solid #e8e0d4">
+            <p class="hand" style="font-size: 30px; margin: 0; line-height: 1">친구 목록</p>
+            <SketchBox fill="#fff3d6" :radius="16" filter="wobC" :sw="2.4">
+              <button class="bk-btn" @click="showInvite = true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 5 V19 M5 12 H19" stroke="#3f372c" stroke-width="2.8" stroke-linecap="round" />
+                </svg>
+                <span class="hand" style="font-size: 18px">친구 추가</span>
+              </button>
+            </SketchBox>
+          </div>
+
+        <div class="friends-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex: 1; align-content: start">
+          <SketchBox v-for="(f, i) in pagedFriends" :key="f.id" fill="var(--card)" :radius="22" :filter="CARD_FILTERS[i % CARD_FILTERS.length]" :sw="2.6">
+            <div style="padding: 12px 12px 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative">
               <!-- 친구 끊기 -->
               <button class="fr-remove hand" title="친구 끊기" @click="deleteTarget = f">✕</button>
               <!-- 아바타 -->
               <div style="position: relative">
                 <div
                   :style="{
-                    width: '72px',
-                    height: '72px',
+                    width: '62px',
+                    height: '62px',
                     borderRadius: '50%',
                     background: f.color,
                     display: 'flex',
@@ -604,18 +655,18 @@ function nextSpread() {
                     border: '2.5px solid #3f372c',
                   }"
                 >
-                  <Doodles type="blob" :size="58" />
+                  <Doodles type="blob" :size="50" />
                 </div>
                 <div
                   :style="{
                     position: 'absolute',
                     bottom: '3px',
                     right: '3px',
-                    width: '14px',
-                    height: '14px',
+                    width: '12px',
+                    height: '12px',
                     borderRadius: '50%',
                     background: f.active ? '#5aa860' : '#ccc',
-                    border: '2.5px solid var(--card)',
+                    border: '2px solid var(--card)',
                   }"
                 />
                 <!-- 부적 보내기 알림 — 아바타 우상단 -->
@@ -625,50 +676,43 @@ function nextSpread() {
               </div>
               <!-- 이름 -->
               <div style="position: relative; width: 100%; display: flex; justify-content: center">
-                <p class="hand" style="font-size: 22px; margin: 0; line-height: 1; white-space: nowrap">{{ f.name }}</p>
+                <p class="hand" style="font-size: 19px; margin: 0; line-height: 1; white-space: nowrap">{{ f.name }}</p>
               </div>
-              <p style="font-size: 12.5px; color: var(--ink-soft); margin: 0; text-align: center; font-weight: 500; line-height: 1.45">{{ f.mood }}</p>
+              <p style="font-size: 11.5px; color: var(--ink-soft); margin: 0; text-align: center; font-weight: 500; line-height: 1.4; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ f.mood }}</p>
               <div
                 :style="{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '5px',
+                  gap: '4px',
                   background: '#fff',
                   borderRadius: '30px',
-                  padding: '4px 12px',
+                  padding: '3px 10px',
                   border: '1.5px solid #3f372c',
                 }"
               >
-                <div :style="{ width: '7px', height: '7px', borderRadius: '50%', background: f.active ? '#5aa860' : '#ccc' }" />
-                <span class="hand" :style="{ fontSize: '13px', color: 'var(--ink)' }">{{ f.active ? "활동 중" : "최근 기록" }}</span>
+                <div :style="{ width: '6px', height: '6px', borderRadius: '50%', background: f.active ? '#5aa860' : '#ccc' }" />
+                <span class="hand" :style="{ fontSize: '12px', color: 'var(--ink)' }">{{ f.active ? "활동 중" : "최근 기록" }}</span>
               </div>
             </div>
           </SketchBox>
 
-          <!-- 친구 추가 카드 -->
-          <SketchBox fill="#f5f2ed" :radius="22" filter="wobB" :sw="2.6">
-            <button class="invite-card" @click="showInvite = true">
-              <div
-                :style="{
-                  width: '72px',
-                  height: '72px',
-                  borderRadius: '50%',
-                  background: '#ede9e2',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  border: '2.5px dashed #b8a98c',
-                }"
-              >
-                <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
-                  <path d="M12 5 V19 M5 12 H19" stroke="#b8a98c" stroke-width="3" stroke-linecap="round" />
-                </svg>
-              </div>
-              <p class="hand" style="font-size: 22px; margin: 0; line-height: 1; color: var(--ink)">친구 추가</p>
-              <p style="font-size: 12.5px; color: var(--ink-soft); margin: 0; text-align: center; font-weight: 500; line-height: 1.45">코드로 친구를 불러요</p>
-            </button>
-          </SketchBox>
         </div>
+
+        <!-- 페이지네이션 -->
+        <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px">
+          <button class="fr-page-btn hand" :disabled="friendPage === 0" @click="friendPage--">‹</button>
+          <div style="display: flex; gap: 6px; align-items: center">
+            <button
+              v-for="p in totalFriendPages"
+              :key="p"
+              class="fr-page-dot"
+              :class="{ active: friendPage === p - 1 }"
+              @click="friendPage = p - 1"
+            />
+          </div>
+          <button class="fr-page-btn hand" :disabled="friendPage === totalFriendPages - 1" @click="friendPage++">›</button>
+        </div>
+        </div><!-- /friends-grid-wrap -->
 
         <!-- 친구가 아직 없을 때 -->
         <p v-if="!friendCards.length" style="text-align: center; font-size: 13.5px; color: var(--ink-soft); font-weight: 500; margin-top: 18px">
@@ -813,7 +857,7 @@ function nextSpread() {
     <!-- 부적북 모달 — 책이 펼쳐지며 모은 부적이 보임 -->
     <Teleport to="body">
       <div v-if="showBook" class="modal-bg" @click="showBook = false">
-        <div class="bkm-wrap" @click.stop>
+        <div class="bkm-wrap" @click.stop="openSendersId = null">
           <!-- book 이미지 -->
           <div class="bkm-book-stage">
             <div class="bkm-book-label-wrap">
@@ -833,26 +877,58 @@ function nextSpread() {
 
               <!-- 왼쪽 페이지 -->
               <div class="bkm-page-overlay bkm-page-left">
+                <div style="font-size: 15px; color: var(--ink-soft); font-weight: 800; text-align: center; margin-bottom: 4px; min-height: 20px">{{ leftCard?.dateLabel }}</div>
+                <div v-if="leftCard" style="position: relative; text-align: center; margin-bottom: 6px">
+                  <p class="hand" style="font-size: 18px; font-weight: 700; margin: 0" :style="{ color: leftCard.accent }">
+                    <span v-if="leftCard.senderCount > 1" style="text-decoration: underline; text-underline-offset: 3px; cursor: pointer" @click.stop="toggleSenders(leftCard.id)">{{ leftCard.senderName }} 님<span style="font-size: 14px"> 외 {{ leftCard.senderCount - 1 }}명</span></span>
+                    <span v-else>{{ leftCard.senderName }} 님</span>
+                    <span> 에게 받은 부적</span>
+                  </p>
+                  <!-- 보낸 사람 드롭다운 -->
+                  <div v-if="openSendersId === leftCard.id && leftCard.senders.length" class="bkm-senders-drop" @click.stop>
+                    <div v-for="s in leftCard.senders" :key="s.nickname" class="bkm-sender-row">
+                      <div class="bkm-sender-avatar" :style="{ background: s.themeColor }">
+                        <Doodles type="blob" :size="22" />
+                      </div>
+                      <span class="hand" style="font-size: 14px; font-weight: 600; color: var(--ink)">{{ s.nickname }}</span>
+                    </div>
+                  </div>
+                </div>
+                <div v-else style="min-height: 28px; margin-bottom: 6px"></div>
                 <div :class="['bkm-dashed-box', { 'bkm-dashed-box--empty': !leftCard?.image }]">
                   <img v-if="leftCard?.image" :src="leftCard.image" class="bkm-lucky-img" alt="부적" />
                 </div>
                 <div v-if="leftCard" class="bkm-card-info">
-                  <div class="hand" style="font-size: 16px; font-weight: 700" :style="{ color: leftCard.accent }">{{ leftCard.senderLabel }}</div>
-                  <div style="font-size: 13px; color: var(--ink-soft); font-weight: 600">{{ leftCard.dateLabel }}</div>
-                  <div class="hand" style="font-size: 15px; color: var(--ink); margin-top: 2px">{{ leftCard.message }}</div>
+                  <div class="hand" style="font-size: 17px; color: var(--ink); margin-top: 2px">{{ leftCard.message }}</div>
                 </div>
                 <div class="bkm-page-num hand">{{ currentSpread * 2 + 1 }}</div>
               </div>
 
               <!-- 오른쪽 페이지 -->
               <div class="bkm-page-overlay bkm-page-right">
+                <div style="font-size: 15px; color: var(--ink-soft); font-weight: 800; text-align: center; margin-bottom: 4px; min-height: 20px">{{ rightCard?.dateLabel }}</div>
+                <div v-if="rightCard" style="position: relative; text-align: center; margin-bottom: 6px">
+                  <p class="hand" style="font-size: 18px; font-weight: 700; margin: 0" :style="{ color: rightCard.accent }">
+                    <span v-if="rightCard.senderCount > 1" style="text-decoration: underline; text-underline-offset: 3px; cursor: pointer" @click.stop="toggleSenders(rightCard.id)">{{ rightCard.senderName }} 님<span style="font-size: 14px"> 외 {{ rightCard.senderCount - 1 }}명</span></span>
+                    <span v-else>{{ rightCard.senderName }} 님</span>
+                    <span> 에게 받은 부적</span>
+                  </p>
+                  <!-- 보낸 사람 드롭다운 -->
+                  <div v-if="openSendersId === rightCard.id && rightCard.senders.length" class="bkm-senders-drop" @click.stop>
+                    <div v-for="s in rightCard.senders" :key="s.nickname" class="bkm-sender-row">
+                      <div class="bkm-sender-avatar" :style="{ background: s.themeColor }">
+                        <Doodles type="blob" :size="22" />
+                      </div>
+                      <span class="hand" style="font-size: 14px; font-weight: 600; color: var(--ink)">{{ s.nickname }}</span>
+                    </div>
+                  </div>
+                </div>
+                <div v-else style="min-height: 28px; margin-bottom: 6px"></div>
                 <div :class="['bkm-dashed-box', { 'bkm-dashed-box--empty': !rightCard?.image }]">
                   <img v-if="rightCard?.image" :src="rightCard.image" class="bkm-lucky-img" alt="부적" />
                 </div>
                 <div v-if="rightCard" class="bkm-card-info">
-                  <div class="hand" style="font-size: 16px; font-weight: 700" :style="{ color: rightCard.accent }">{{ rightCard.senderLabel }}</div>
-                  <div style="font-size: 13px; color: var(--ink-soft); font-weight: 600">{{ rightCard.dateLabel }}</div>
-                  <div class="hand" style="font-size: 15px; color: var(--ink); margin-top: 2px">{{ rightCard.message }}</div>
+                  <div class="hand" style="font-size: 17px; color: var(--ink); margin-top: 2px">{{ rightCard.message }}</div>
                 </div>
                 <div class="bkm-page-num hand">{{ currentSpread * 2 + 2 }}</div>
               </div>
@@ -1323,7 +1399,7 @@ function nextSpread() {
 }
 .bkm-book-label-wrap {
   text-align: center;
-  margin-bottom: 4px;
+  margin-bottom: -8px;
   width: 100%;
 }
 .bkm-book-label {
@@ -1423,8 +1499,9 @@ function nextSpread() {
 
 /* 점선 직사각형 — 부적만 채움 */
 .bkm-dashed-box {
-  width: 50%;
-  aspect-ratio: 3/4;
+  width: 44%;
+  aspect-ratio: 2/3;
+  margin-top: 10px;
   border-radius: 14px;
   display: flex;
   align-items: center;
@@ -1452,6 +1529,67 @@ function nextSpread() {
   margin-left: -10px;
 }
 
+/* 보낸 사람 버튼 */
+.bkm-sender-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  line-height: 1.4;
+  display: inline-block;
+}
+
+/* 보낸 사람 드롭다운 */
+.bkm-senders-drop {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fffdf5;
+  border: 2px solid #d4c4a0;
+  border-radius: 14px;
+  padding: 8px 10px;
+  z-index: 10;
+  min-width: 120px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bkm-senders-drop::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 20px;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-bottom: 9px solid #d4c4a0;
+}
+.bkm-senders-drop::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 20px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 7px solid #fffdf5;
+}
+.bkm-sender-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bkm-sender-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #3f372c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 /* 부적 하단 정보 */
 .bkm-card-info {
   display: flex;
@@ -1459,7 +1597,8 @@ function nextSpread() {
   align-items: center;
   text-align: center;
   gap: 1px;
-  margin-top: 8px;
+  margin-top: 28px;
+  padding: 0 36px;
 }
 .bkm-page-left .bkm-card-info {
   margin-left: 10px;
@@ -1578,6 +1717,48 @@ function nextSpread() {
   right: 14px;
   transform: rotate(8deg);
   opacity: 0.5;
+}
+
+/* 친구 그리드 페이지네이션 */
+.fr-page-btn {
+  background: none;
+  border: 2px solid #d4cfc8;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: border-color 0.15s, background 0.15s;
+}
+.fr-page-btn:hover:not(:disabled) {
+  background: #fff;
+  border-color: #b8a98c;
+}
+.fr-page-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.fr-page-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d4cfc8;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s, transform 0.15s;
+}
+.fr-page-dot.active {
+  background: #c75e28;
+  transform: scale(1.3);
+}
+.fr-page-dot:hover:not(.active) {
+  background: #b8a98c;
 }
 
 @media (max-width: 800px) {

@@ -21,9 +21,28 @@ import iconCandy from "../assets/MSJ-icon/candy.png";
 import iconMusic from "../assets/MSJ-icon/music.png";
 import iconWatermelon from "../assets/MSJ-icon/watermelon.png";
 import QuestionsModal from "../components/QuestionsModal.vue";
-import ResultChat from "../components/ResultChat.vue";
 import { analyzeFlow, askFlowQuestion, saveFlow } from "../api/flow";
 import { DUMP_TEXT, NODE_TYPES, NODE_HINTS, LOADING_MSGS } from "../data/demo.js";
+import luckyAnger from "../assets/MSJ-lucky/anger-luck.png";
+import luckyDisgust from "../assets/MSJ-lucky/disgust-luck.png";
+import luckyFear from "../assets/MSJ-lucky/fear-luck.png";
+import luckyJoy from "../assets/MSJ-lucky/joy-luck.png";
+import luckySadness from "../assets/MSJ-lucky/sadness-luck.png";
+import luckySurprised from "../assets/MSJ-lucky/surprised-luck.png";
+
+const LUCKY_BY_EMOTION = {
+  joy: luckyJoy,
+  sadness: luckySadness,
+  anger: luckyAnger,
+  fear: luckyFear,
+  disgust: luckyDisgust,
+  surprise: luckySurprised,
+};
+const LUCKY_FALLBACK = [luckyJoy, luckySadness, luckyAnger, luckyFear, luckyDisgust, luckySurprised];
+function luckyImage(emotion) {
+  const key = String(emotion || "").toLowerCase();
+  return LUCKY_BY_EMOTION[key] || LUCKY_FALLBACK[0];
+}
 
 const MAX_QUESTION_COUNT = 5;
 
@@ -234,11 +253,6 @@ async function handleAnswer(answer) {
 
   questionIndex.value = qaHistory.value.length;
 
-  if (qaHistory.value.length >= MAX_QUESTION_COUNT) {
-    await finishFlow();
-    return;
-  }
-
   phase.value = "loading";
 
   try {
@@ -250,6 +264,7 @@ async function handleAnswer(answer) {
     });
 
     currentQuestion.value = data.question ?? null;
+    analysis.value.sessionComplete = data.sessionComplete ?? analysis.value.sessionComplete;
 
     if (data.sessionComplete || !currentQuestion.value) {
       await finishFlow();
@@ -290,6 +305,7 @@ async function finishFlow() {
   }
 
   phase.value = "result";
+  emit("end");
 }
 function resetWorkspace() {
   text.value = "";
@@ -512,6 +528,23 @@ function makeSummary(raw) {
               </div>
             </div>
 
+            <!-- 부적 카드 -->
+            <div v-if="analysis.luckyMessage" style="margin-top: 20px">
+              <SketchBox fill="#fff3d6" :radius="22" filter="wobB" :sw="2.8">
+                <div style="padding: 18px 20px; display: flex; gap: 18px; align-items: center">
+                  <img
+                    :src="luckyImage(analysis.emotionCategory)"
+                    alt="부적"
+                    style="width: 72px; height: 72px; object-fit: contain; flex-shrink: 0"
+                  />
+                  <div>
+                    <div class="hand" style="font-size: 19px; margin-bottom: 6px; color: #7a5a1e">오늘의 부적</div>
+                    <p style="font-size: 14px; line-height: 1.7; margin: 0; font-weight: 600; color: #3f372c">{{ analysis.luckyMessage }}</p>
+                  </div>
+                </div>
+              </SketchBox>
+            </div>
+
             <!-- 대화 종료하기 버튼 -->
             <div style="display: flex; justify-content: flex-end; margin-top: 16px">
               <SketchButton fill="#e8763c" stroke="#3f372c" color="#fff" :radius="14" :sw="2.2" filter="wobB" @click="resetWorkspace">대화 종료하기</SketchButton>
@@ -522,8 +555,6 @@ function makeSummary(raw) {
           </div>
           <!-- 결과 전체 박스 닫힘 -->
 
-          <!-- 흐름 이어가기 채팅 (박스 밖) -->
-          <ResultChat :guest="guest" />
         </div>
       </div>
 
