@@ -21,6 +21,7 @@ import iconCandy from "../assets/MSJ-icon/candy.png";
 import iconMusic from "../assets/MSJ-icon/music.png";
 import iconWatermelon from "../assets/MSJ-icon/watermelon.png";
 import QuestionsModal from "../components/QuestionsModal.vue";
+import ResultChat from "../components/ResultChat.vue";
 import { analyzeFlow, askFlowQuestion, saveFlow } from "../api/flow";
 import { DUMP_TEXT, NODE_TYPES, NODE_HINTS, LOADING_MSGS } from "../data/demo.js";
 
@@ -267,8 +268,8 @@ async function finishFlow() {
 
   if (!props.guest) {
     try {
-      await saveFlow({
-        dumpText: dumpText.value,
+      const { data } = await saveFlow({
+        dumpText: text.value.trim(),
         title: analysis.value.title,
         summary: analysis.value.summary,
         actionSuggestion: analysis.value.actionSuggestion,
