@@ -406,7 +406,7 @@ async function handleDeleteFlow(card) {
       @reject-friend="handleSidebarReject"
     >
       <DashboardPage v-if="route === 'dash'" :guest="guest" @new="route = 'workspace'" />
-      <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" @end="detailOpen = true" />
+      <WorkspacePage v-else-if="route === 'workspace'" :key="prefillText" :guest="guest" :initial-text="prefillText" @end="detailOpen = true" @open-detail="openFlowDetail({ id: $event })" />
       <RecordsPage v-else-if="route === 'records'" :key="recordsReloadKey" @open-card="openCard = $event" />
       <CommunityPage
         v-else-if="route === 'community'"

@@ -62,7 +62,7 @@ function toggleBookmark() {
             <div style="padding: 12px 14px; display: flex; gap: 9px; align-items: center">
               <span style="font-size: 20px">✦</span>
               <div>
-                <div style="font-size: 12px; color: #b8852a; font-weight: 700">기억할 것</div>
+                <!-- <div style="font-size: 12px; color: #b8852a; font-weight: 700">기억할 것</div> -->
                 <div class="hand" style="font-size: 21px; color: #7a5a1e">{{ card.remember }}</div>
               </div>
             </div>

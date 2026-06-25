@@ -64,7 +64,7 @@ function pick(k) {
             <div style="position: relative; margin-bottom: 22px">
               <p class="hand" style="font-size: 28px; line-height: 1.3; margin: 0; padding-left: 28px">{{ question.text }}</p>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch">
               <button
                 v-for="(o, k) in question.answerOptions"
                 :key="k"
@@ -77,11 +77,12 @@ function pick(k) {
                   opacity: sel !== null && sel !== k ? 0.4 : 1,
                   transition: 'opacity .3s, transform .2s',
                   transform: sel === k ? 'scale(1.04)' : 'none',
+                  height: '100%',
                 }"
                 @click="pick(k)"
               >
-                <SketchBox :fill="sel === k ? optColors[k] : 'var(--card)'" :radius="18" :filter="optFilters[k]" :sw="2.6">
-                  <div style="padding: 16px 12px; min-height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px">
+                <SketchBox :fill="sel === k ? optColors[k] : 'var(--card)'" :radius="18" :filter="optFilters[k]" :sw="2.6" style="height: 100%">
+                  <div style="padding: 16px 12px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px">
                     <span class="hand" :style="{ fontSize: '16px', fontWeight: 700, color: sel === k ? '#fff' : optColors[k] }">{{ labels[k] }}</span>
                     <span class="hand" :style="{ fontSize: '21px', color: sel === k ? '#fff' : '#3f372c', textAlign: 'center', lineHeight: 1.2, width: '100%' }">{{ o }}</span>
                   </div>
