@@ -47,6 +47,7 @@ function luckyImage(emotion) {
 }
 
 const MAX_QUESTION_COUNT = 5;
+const totalQuestions = ref(MAX_QUESTION_COUNT);
 
 const analysis = ref({
   title: "",
@@ -236,6 +237,7 @@ async function submit() {
     };
 
     currentQuestion.value = data.question ?? null;
+    totalQuestions.value = data.totalQuestions ?? MAX_QUESTION_COUNT;
 
     if (data.sessionComplete || !currentQuestion.value) {
       await finishFlow();
@@ -271,6 +273,7 @@ async function handleAnswer(answer) {
 
     currentQuestion.value = data.question ?? null;
     analysis.value.sessionComplete = data.sessionComplete ?? analysis.value.sessionComplete;
+    console.log('[askFlowQuestion 응답]', { sessionComplete: data.sessionComplete, question: data.question, round: qaHistory.value.length });
 
     if (data.sessionComplete || !currentQuestion.value) {
       await finishFlow();
@@ -303,7 +306,7 @@ async function finishFlow() {
         qaHistory: qaHistory.value,
         sessionComplete: analysis.value.sessionComplete,
       });
-      savedFlowId.value = data.flowId ?? null;
+      savedFlowId.value = data.flowId ?? data.id ?? null;
     } catch (error) {
       console.error(error);
       errorMessage.value = "분석은 완료됐지만 저장에 실패했어요. 로그인 상태와 토큰을 확인해 주세요.";
@@ -353,17 +356,17 @@ function makeSummary(raw) {
       <ScatterBg :items="SCATTER" />
     </div>
 
-    <div style="position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 44px 20px; box-sizing: border-box">
+    <div style="position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 44px; box-sizing: border-box">
       <div style="position: relative; z-index: 1; margin-bottom: 6px; flex-shrink: 0">
         <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1; background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 4px 22px; display: inline-block">새로 쓰기</h1>
       </div>
 
       <!-- 결과 영역 -->
-      <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding-bottom: 16px">
+      <div style="flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; display: flex; flex-direction: column">
         <!-- 대기 (실선 박스) -->
         <div
           v-if="phase === 'input' || phase === 'questions'"
-          style="position: relative; border-radius: 22px; min-height: 360px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px"
+          style="position: relative; border-radius: 22px; min-height: 360px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px; margin: auto 0"
         >
           <div style="position: absolute; inset: 0; border: 2.5px solid var(--line); border-radius: 22px; background: #fffaf055; filter: url(#wobC)" />
           <div style="position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center">
@@ -374,7 +377,7 @@ function makeSummary(raw) {
         </div>
 
         <!-- 분석 로딩 -->
-        <SketchBox v-else-if="phase === 'loading'" fill="var(--card)" :radius="22" filter="wobA" :sw="2.6">
+        <SketchBox v-else-if="phase === 'loading'" fill="var(--card)" :radius="22" filter="wobA" :sw="2.6" style="margin: auto 0">
           <div style="padding: 60px 22px; display: flex; flex-direction: column; align-items: center; gap: 16px; min-height: 260px; justify-content: center">
             <div style="position: relative; width: 120px; height: 120px">
               <svg width="120" height="120" viewBox="0 0 120 120" style="position: absolute; inset: 0; animation: spin 2.4s linear infinite">
@@ -392,7 +395,7 @@ function makeSummary(raw) {
         </SketchBox>
 
         <!-- 결과 -->
-        <div v-else class="screen-anim" style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+        <div v-else class="screen-anim" style="display: flex; flex-direction: column">
           <!-- 결과 전체 박스 -->
           <div
             style="
@@ -405,12 +408,10 @@ function makeSummary(raw) {
               flex-direction: column;
               position: relative;
               width: 100%;
-              flex: 1;
-              min-height: 0;
             "
           >
             <!-- 내가 던진 생각 -->
-            <div style="box-shadow: rgba(63, 55, 44, 0.28) 4px 5px 0; border-radius: 18px; flex-shrink: 0; max-height: 38%; overflow-y: auto">
+            <div style="box-shadow: rgba(63, 55, 44, 0.28) 4px 5px 0; border-radius: 18px; flex-shrink: 0">
               <SketchBox fill="var(--card)" :radius="22" filter="wobC" :sw="2.8">
                 <div style="padding: 18px 20px">
                   <div class="hand" style="font-size: 18px; margin-bottom: 10px; color: var(--ink-soft)">내가 던진 생각</div>
@@ -420,10 +421,10 @@ function makeSummary(raw) {
                       <span
                         v-else
                         :style="{
-                          background: NODE_TYPES[s.type].soft,
+                          background: NODE_TYPES[s.type]?.soft,
                           borderRadius: '6px',
                           padding: '2px 4px',
-                          borderBottom: `2.5px solid ${NODE_TYPES[s.type].color}`,
+                          borderBottom: `2.5px solid ${NODE_TYPES[s.type]?.color}`,
                         }"
                       >{{ s.content }}</span>
                     </template>
@@ -432,8 +433,8 @@ function makeSummary(raw) {
                     <div style="padding: 11px 14px">
                       <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px">
                         <span v-for="(c, t) in counts" :key="t" class="dotchip" style="font-weight: 700">
-                          <span :style="{ width: '10px', height: '10px', borderRadius: '50%', background: NODE_TYPES[t].color }" />
-                          <span style="font-size: 12.5px">{{ NODE_TYPES[t].ko }} {{ c }}</span>
+                          <span :style="{ width: '10px', height: '10px', borderRadius: '50%', background: NODE_TYPES[t]?.color }" />
+                          <span style="font-size: 12.5px">{{ NODE_TYPES[t]?.ko ?? t }} {{ c }}</span>
                         </span>
                       </div>
                       <p style="font-size: 13.5px; line-height: 1.6; margin: 0; font-weight: 600; color: #7a5a1e">'{{ summaryText }}</p>
@@ -444,12 +445,12 @@ function makeSummary(raw) {
             </div>
 
             <!-- 사고 흐름 -->
-            <div style="margin-top: 16px; flex: 1; min-height: 0; display: flex; flex-direction: column">
-              <SketchBox fill="var(--card)" :radius="22" filter="wobA" :sw="2.8" style="flex: 1; min-height: 0; display: flex; flex-direction: column">
-                <div style="padding: 18px 20px; flex: 1; min-height: 0; display: flex; flex-direction: column">
+            <div style="margin-top: 16px;">
+              <SketchBox fill="var(--card)" :radius="22" filter="wobA" :sw="2.8">
+                <div style="padding: 18px 20px;">
                   <div class="hand" style="font-size: 23px; white-space: nowrap; margin-bottom: 2px">사고 흐름</div>
                   <div style="font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-bottom: 12px">Node-Relation 연결 구조 · 노드를 누르면 자세히 볼 수 있어요</div>
-                  <div style="flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden">
+                  <div style="overflow-x: auto; overflow-y: visible">
                     <FlowGraph
                       :segments="resultSegments"
                       :relations="analysis.relations"
@@ -477,7 +478,7 @@ function makeSummary(raw) {
       </div>
 
       <!-- 하단 입력창 (직선 외곽 박스) -->
-      <div v-if="phase === 'input' || phase === 'questions'" style="flex-shrink: 0; padding-bottom: 8px">
+      <div v-if="phase === 'input' || phase === 'questions'" style="flex-shrink: 0; padding-bottom: 20px">
         <div style="background: #fffaf0; border: 2.5px solid rgb(63, 55, 44); border-radius: 20px; box-shadow: 4px 5px 0 rgba(63, 55, 44, 0.22); padding: 12px; margin-top: 4px">
           <div style="padding: 0 4px 2px">
             <textarea
@@ -520,7 +521,7 @@ function makeSummary(raw) {
     </div>
 
     <!-- 모달들 -->
-    <QuestionsModal v-if="phase === 'questions' && currentQuestion" :question="currentQuestion" :index="questionIndex" :max="MAX_QUESTION_COUNT" @answer="handleAnswer" />
+    <QuestionsModal v-if="phase === 'questions' && currentQuestion" :question="currentQuestion" :index="questionIndex" :max="totalQuestions" @answer="handleAnswer" />
   </div>
 </template>
 

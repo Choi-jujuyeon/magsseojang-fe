@@ -103,7 +103,7 @@ async function submit() {
               엉킨 생각을 그냥 던지면<br />AI가 흐름을 따라가며 같이 풀어줘요.
             </p>
 
-            <p v-if="props.initialEmail" class="lg-notice hand">가입 완료! 이제 로그인해 주세요 🎉</p>
+            <p v-if="props.initialEmail" class="lg-notice hand">가입 완료! 이제 로그인해 주세요</p>
 
             <!-- 이메일 / 비밀번호 입력 폼 -->
             <div style="display: flex; flex-direction: column; gap: 11px; text-align: left">

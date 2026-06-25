@@ -12,6 +12,9 @@ const props = defineProps({
 });
 const emit = defineEmits(["save", "close", "bookmark", "delete", "update"]);
 const m = () => NODE_TYPES[props.card.mood] || NODE_TYPES.emotion || NODE_TYPES.interpretation;
+
+const TAG_COLORS = { '#행복': '#e8b800', '#분노': '#e2553e', '#혐오': '#4caf72', '#불안': '#7a64bf', '#슬픔': '#4a90d9', '#놀람': '#e8763c' };
+function tagColor(t) { return TAG_COLORS[t] ?? '#7a64bf'; }
 const starred = computed(() => props.card.bookmarked ?? false);
 
 const editing = ref(false);
@@ -71,7 +74,7 @@ function toggleBookmark() {
           </div>
           <div style="display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin: 12px 0 14px">
             <img v-if="card.emotionImage" :src="card.emotionImage" alt="" style="width: 30px; height: 30px; object-fit: contain" />
-            <TagChip v-for="t in card.tags" :key="t" color="#7a64bf">{{ t }}</TagChip>
+            <TagChip v-for="t in card.tags" :key="t" :color="tagColor(t)">{{ t }}</TagChip>
           </div>
           <div style="display: flex; align-items: center; gap: 8px">
             <span style="font-size: 12.5px; color: var(--ink-soft); font-weight: 700; white-space: nowrap">오늘의 사고 패턴 한 줄</span>
@@ -125,16 +128,17 @@ function toggleBookmark() {
           <p style="font-size: 13px; color: var(--ink-soft); font-weight: 600; margin: 0 0 22px; line-height: 1.6">삭제하면 되돌릴 수 없어요.</p>
           <div style="display: flex; gap: 10px">
             <div style="flex: 1">
-              <SketchButton full fill="var(--card)" filter="wobA" @click="confirmingDelete = false">취소</SketchButton>
+              <SketchButton full fill="#e2553e" color="#fff" stroke="#3f372c" filter="wobC" @click="() => { confirmingDelete = false; emit('delete', card) }">삭제</SketchButton>
             </div>
             <div style="flex: 1">
-              <SketchButton full fill="#e2553e" color="#fff" stroke="#3f372c" filter="wobC" @click="() => { confirmingDelete = false; emit('delete', card) }">삭제</SketchButton>
+              <SketchButton full fill="var(--card)" filter="wobA" @click="confirmingDelete = false">취소</SketchButton>
             </div>
           </div>
         </div>
       </SketchBox>
     </div>
   </div>
+
 </template>
 
 <style scoped>

@@ -107,20 +107,6 @@ function closeNotif() { showNotif.value = false }
       </div>
     </div>
 
-    <!-- 모바일 네비 (<900px) -->
-    <div class="mobile-nav">
-      <div
-        v-for="n in NAV" :key="n.key"
-        class="mnav-item" :class="{ on: route === n.key }"
-        @click="emit('setRoute', n.key)"
-      >
-        <svg v-if="n.ico === 'home'" width="22" height="22" viewBox="0 0 40 40"><path d="M8 20 L20 8 L32 20 M11 18 L11 32 L29 32 L29 18" fill="none" :stroke="route === n.key ? '#3f372c' : '#8a8070'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        <svg v-else-if="n.ico === 'write'" width="22" height="22" viewBox="0 0 40 40"><path d="M10 30 L26 12 L31 17 L15 35 L9 36 Z" fill="none" :stroke="route === n.key ? '#3f372c' : '#8a8070'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M24 14 L29 19" :stroke="route === n.key ? '#3f372c' : '#8a8070'" stroke-width="3" stroke-linecap="round" /></svg>
-        <svg v-else-if="n.ico === 'book'" width="22" height="22" viewBox="0 0 40 40"><path d="M9 9 Q20 6 20 11 L20 32 Q20 28 9 31 Z M31 9 Q20 6 20 11 L20 32 Q20 28 31 31 Z" fill="none" :stroke="route === n.key ? '#3f372c' : '#8a8070'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        <svg v-else width="22" height="22" viewBox="0 0 40 40"><path d="M20 6 Q22 18 34 20 Q22 22 20 34 Q18 22 6 20 Q18 18 20 6 Z" fill="none" :stroke="route === n.key ? '#3f372c' : '#8a8070'" stroke-width="3" stroke-linejoin="round" /></svg>
-        {{ n.label }}
-      </div>
-    </div>
 
     <div class="shell-body">
       <main class="main">

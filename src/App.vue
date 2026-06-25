@@ -95,6 +95,7 @@ function checkTalisman() {
 function collectTalisman() {
   revealing.value = false;
   incomingTalisman.value = null;
+  route.value = "community";
   showNextTalisman();
 }
 
@@ -152,7 +153,7 @@ async function pollTalismans(silent = false) {
 function startTalismanPoll() {
   if (guest.value || !auth.isAuthenticated) return;
   stopTalismanPoll();
-  pollTalismans(true); // 진입 시: 기존 미읽음은 배지에만 반영(토스트 X)
+  pollTalismans(false); // 진입 시: 안 읽은 부적도 알림 표시
   talismanTimer = setInterval(() => pollTalismans(false), 20000);
 }
 function stopTalismanPoll() {
@@ -343,9 +344,6 @@ async function handleDeleteFlow(card) {
     return;
   }
 
-  const ok = window.confirm("이 기록을 삭제할까요? 삭제한 기록은 되돌릴 수 없어요.");
-  if (!ok) return;
-
   try {
     await deleteFlow(flowId);
 
@@ -448,7 +446,7 @@ async function handleUpdateOneLine(card) {
       @bookmark="handleDetailBookmark"
     />
     <TalismanReveal v-if="revealing && incomingTalisman" :talisman="incomingTalisman" @close="collectTalisman" />
-    <FriendAcceptReveal v-if="friendAccepted" :friend="friendAccepted" @close="friendAccepted = null" />
+    <FriendAcceptReveal v-if="friendAccepted" :friend="friendAccepted" @close="friendAccepted = null; route = 'community'" />
     <ToastMsg v-if="toast" :msg="toast" />
   </template>
 </template>

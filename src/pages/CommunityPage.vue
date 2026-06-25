@@ -178,7 +178,7 @@ const friendCards = computed(() =>
       accent: f.accentColor || "#b8a98c",
       active: !!f.isActive,
       deco: DECOS[i % DECOS.length],
-      showReport: recordId != null,
+      showReport: recordId != null && !sentTalismanIds.has(f.id),
       recordId,
     };
   })
@@ -414,6 +414,7 @@ async function reject(req) {
 }
 
 /* ──────────── 부적 보내기 모달 ──────────── */
+const sentTalismanIds = new Set(); // 이번 세션에서 보낸 친구 id
 const talismanFor = ref(null);
 const talismanSent = ref(false);
 const sending = ref(false);
@@ -431,7 +432,8 @@ async function submitTalisman() {
   try {
     await sendTalisman({ receiverId: f.id, recordId: f.recordId });
     talismanSent.value = true;
-    await loadFriends(); // pendingReport 상태 갱신
+    sentTalismanIds.add(f.id);
+    await loadFriends();
   } catch (e) {
     talismanError.value = e.response?.status === 409 ? "이미 이 기록에 부적을 보냈어요." : "부적을 보내지 못했어요. 잠시 후 다시 시도해 주세요.";
   } finally {
@@ -636,7 +638,7 @@ function nextSpread() {
             </SketchBox>
           </div>
 
-        <div class="friends-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex: 1; align-content: start">
+        <div class="friends-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 12px; row-gap: 20px; flex: 1; align-content: start">
           <SketchBox v-for="(f, i) in pagedFriends" :key="f.id" fill="var(--card)" :radius="22" :filter="CARD_FILTERS[i % CARD_FILTERS.length]" :sw="2.6">
             <div style="padding: 12px 12px 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative">
               <!-- 친구 끊기 -->
@@ -950,10 +952,10 @@ function nextSpread() {
                 님과의 연결이 사라져요.
               </p>
               <div style="display: flex; gap: 10px">
-                <div style="flex: 1"><SketchButton full fill="var(--card)" filter="wobA" @click="deleteTarget = null">취소</SketchButton></div>
                 <div style="flex: 1">
                   <SketchButton full fill="#e2553e" color="#fff" stroke="#3f372c" filter="wobB" :disabled="deleting" @click="confirmDelete">{{ deleting ? "처리 중…" : "친구 끊기" }}</SketchButton>
                 </div>
+                <div style="flex: 1"><SketchButton full fill="var(--card)" filter="wobA" @click="deleteTarget = null">취소</SketchButton></div>
               </div>
             </div>
           </SketchBox>

@@ -80,7 +80,8 @@ const NODE_RATIO = computed(() => {
       total,
       color: NODE_TYPES[type]?.color ?? "#b8a98c",
     }))
-    .filter((r) => r.pct > 0);
+    .filter((r) => r.pct > 0)
+    .sort((a, b) => b.pct - a.pct);
 });
 
 const NODE_RATIO_ACTIVE = computed(() => NODE_RATIO.value.filter((r) => r.count > 0));

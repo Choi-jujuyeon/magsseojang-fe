@@ -141,7 +141,6 @@ function luckyImage(emotion) {
 
 .tr-note {
   font-size: 26px; color: #fff; margin: 0 0 18px; line-height: 1.4;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   text-shadow: 0 1px 10px rgba(0,0,0,.8), 0 2px 20px rgba(0,0,0,.5);
 }
 
