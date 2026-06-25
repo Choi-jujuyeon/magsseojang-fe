@@ -285,7 +285,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
     </SketchBox>
 
     <!-- 내 막써장 -->
-    <SketchBox fill="var(--card)" :radius="22" filter="wobC" :sw="2.4" style="margin-top: 8px; position: relative; z-index: 1">
+    <SketchBox fill="repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px), #fffaf0" :radius="22" filter="wobC" :sw="2.4" style="margin-top: 8px; position: relative; z-index: 1">
     <div style="padding: 20px 22px 24px">
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
       <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">내 막써장</h1>
