@@ -26,6 +26,9 @@ onMounted(async () => {
   try {
     const res = await fetchFlowRecommendations(props.flow.id);
     recommendations.value = res.data?.recommendations ?? [];
+    if (recommendations.value.length) {
+      localStorage.setItem('msj-latest-recommendations', JSON.stringify(recommendations.value));
+    }
   } catch {
     recError.value = true;
   } finally {

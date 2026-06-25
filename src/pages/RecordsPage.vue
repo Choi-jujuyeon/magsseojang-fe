@@ -127,11 +127,29 @@ async function loadFlows(page = 1) {
   }
 }
 onMounted(() => loadFlows(1));
-/* 최신 액션 제안 — 새로 쓰기 분석 완료 시 저장됨 */
-const latestAction = localStorage.getItem('msj-latest-action');
-const displayActions = latestAction
-  ? [{ icon: 'send', title: latestAction, desc: '가장 최근 분석에서 제안된 행동이에요.', isLatest: true }, ...ACTIONS.slice(0, 2)]
-  : ACTIONS;
+/* 최신 추천 액션 — 카드 상세 또는 새로 쓰기 완료 시 저장됨 */
+function buildDisplayActions() {
+  try {
+    const saved = localStorage.getItem('msj-latest-recommendations');
+    if (saved) {
+      const recs = JSON.parse(saved);
+      if (recs.length) {
+        return recs.slice(0, 3).map((r, i) => ({
+          icon: i === 0 ? 'send' : i === 1 ? 'list' : 'timer',
+          title: r.title ?? r.name ?? String(r),
+          desc: r.description ?? r.desc ?? '최근 분석에서 제안된 행동이에요.',
+          isLatest: true,
+        }));
+      }
+    }
+    const latest = localStorage.getItem('msj-latest-action');
+    if (latest) {
+      return [{ icon: 'send', title: latest, desc: '최근 분석에서 제안된 행동이에요.', isLatest: true }, ...ACTIONS.slice(0, 2)];
+    }
+  } catch {}
+  return ACTIONS;
+}
+const displayActions = buildDisplayActions();
 
 /* 액션 체크 토글 — localStorage 유지, 완료 항목 맨 아래로 */
 const checkKey = (a) => "mssj-check-" + a.title.substring(0, 30);
