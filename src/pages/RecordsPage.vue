@@ -119,6 +119,7 @@ async function loadFlows(page = 1) {
     flowCards.value = (data.items ?? []).map(toCard);
     totalCount.value = data.totalCount ?? data.total ?? data.totalElements ?? flowCards.value.length;
     currentPage.value = page;
+    if (totalCount.value === 0) displayActions.value = null;
   } catch (error) {
     console.error("fetchFlows error:", error);
     errorMessage.value = "기록 목록을 불러오지 못했어요. 로그인 상태와 백엔드 서버를 확인해 주세요.";
@@ -282,11 +283,14 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
           <b style="color: #5aa860">딱 하나만</b>
           골라도 충분해요.
         </p>
-        <div v-if="!displayActions" style="display: flex; align-items: center; justify-content: center; min-height: 120px">
-          <p style="text-align: center; color: var(--ink-soft); font-size: 13px; font-weight: 600; line-height: 1.8; margin: 0">
-            새로 쓰기를 진행하면<br>맞춤 행동 추천이 여기 나타나요
-          </p>
-        </div>
+        <SketchBox v-if="!displayActions" fill="var(--card)" :radius="18" filter="wobB" :sw="2">
+          <div style="display: flex; align-items: center; justify-content: center; padding: 18px 14px">
+            <div style="text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px">
+              <img :src="charPen" width="160" height="160" style="display: block; object-fit: contain; opacity: 0.75" />
+              <p style="font-size: 12px; color: var(--ink-soft); font-weight: 600; line-height: 1.6; margin: 0">새로 쓰기를 하면<br>맞춤 행동 추천이 여기 나타나요</p>
+            </div>
+          </div>
+        </SketchBox>
         <div v-else style="display: flex; flex-direction: column; gap: 12px">
           <button
             v-for="a in sortedActions"
@@ -413,8 +417,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
       <MiniCard v-for="c in flowCards" :key="c.flowId || c.id" :card="c" clickable @click="openRecordCard(c)" />
     </div>
     <div v-else-if="!flowCards.length && !loading" style="text-align: center; padding: 70px 0; opacity: 0.85">
-      <Doodles type="heart" :size="52" color="#d8c9a6" />
-      <p style="font-size: 16px; color: var(--ink-soft); margin-top: 12px; font-weight: 600">아직 카드가 없어요.</p>
+      <p style="font-size: 16px; color: var(--ink-soft); font-weight: 600">아직 카드가 없어요.</p>
     </div>
     <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; min-height: 40px">
       <button class="rec-page-btn hand" :disabled="currentPage === 1" @click="loadFlows(currentPage - 1)">‹</button>

@@ -118,6 +118,18 @@ const hintText = computed(() => {
       <!-- 기록이 쌓일수록 아래 공책 줄 배경 영역 -->
       <div style="background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px); border-radius: 12px; padding: 4px 0 8px; margin-bottom: 4px">
 
+      <!-- 데이터 없을 때 빈 상태 -->
+      <template v-if="!stats.loading.value && !stats.error.value && stats.totalCount.value === 0">
+        <SketchBox fill="var(--card)" :radius="18" filter="wobB" :sw="2">
+          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 36px 20px; text-align: center">
+            <img :src="mainPen" width="160" height="160" style="display: block; object-fit: contain; opacity: 0.75" />
+            <p style="font-size: 12px; color: var(--ink-soft); font-weight: 600; line-height: 1.6; margin: 0">새로 쓰기를 하면<br>AI가 분석한 나만의 사고 버릇이 여기 나타나요</p>
+          </div>
+        </SketchBox>
+      </template>
+
+      <!-- 데이터 있을 때 기존 레이아웃 -->
+      <template v-else>
       <!-- 오늘의 사고 리포트 -->
       <div style="margin-bottom: 16px; position: relative; box-shadow: rgba(63,55,44,0.2) 3px 4px 0; border-radius: 18px">
         <SketchBox fill="#fffaf0" :radius="18" filter="wobC" :sw="2.2">
@@ -179,6 +191,7 @@ const hintText = computed(() => {
           </div>
         </SketchBox>
       </div>
+      </template>
 
       </div><!-- /공책 줄 배경 영역 -->
     </div>

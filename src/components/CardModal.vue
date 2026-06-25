@@ -16,6 +16,7 @@ const starred = computed(() => props.card.bookmarked ?? false);
 
 const editing = ref(false);
 const editedOneLine = ref("");
+const confirmingDelete = ref(false);
 
 function startEdit() {
   editedOneLine.value = props.card.oneLine ?? "";
@@ -107,7 +108,27 @@ function toggleBookmark() {
               <SketchButton full fill="#5aa860" color="#fff" stroke="#3f372c" filter="wobB" @click="emit('save')">상세보기</SketchButton>
             </div>
             <div style="flex: 0 0 auto; width: calc(25% - 5px)">
-              <SketchButton full fill="#fff0ec" color="#e2553e" stroke="#3f372c" filter="wobC" @click="emit('delete', card)">삭제</SketchButton>
+              <SketchButton full fill="#fff0ec" color="#e2553e" stroke="#3f372c" filter="wobC" @click="confirmingDelete = true">삭제</SketchButton>
+            </div>
+          </div>
+        </div>
+      </SketchBox>
+    </div>
+  </div>
+
+  <!-- 삭제 확인 모달 -->
+  <div v-if="confirmingDelete" class="modal-bg" @click="confirmingDelete = false">
+    <div style="width: 100%; max-width: 320px; animation: popIn 0.28s cubic-bezier(0.2, 0.8, 0.3, 1.2) both" @click.stop>
+      <SketchBox fill="var(--card)" :radius="22" filter="wobC" :sw="3">
+        <div style="padding: 28px 24px 22px; text-align: center">
+          <p class="hand" style="font-size: 21px; margin: 0 0 6px">정말 삭제할까요?</p>
+          <p style="font-size: 13px; color: var(--ink-soft); font-weight: 600; margin: 0 0 22px; line-height: 1.6">삭제하면 되돌릴 수 없어요.</p>
+          <div style="display: flex; gap: 10px">
+            <div style="flex: 1">
+              <SketchButton full fill="var(--card)" filter="wobA" @click="confirmingDelete = false">취소</SketchButton>
+            </div>
+            <div style="flex: 1">
+              <SketchButton full fill="#e2553e" color="#fff" stroke="#3f372c" filter="wobC" @click="() => { confirmingDelete = false; emit('delete', card) }">삭제</SketchButton>
             </div>
           </div>
         </div>
