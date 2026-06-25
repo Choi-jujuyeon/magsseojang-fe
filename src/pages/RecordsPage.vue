@@ -287,7 +287,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
     <!-- 내 막써장 -->
     <SketchBox fill="#fffaf0" :radius="22" filter="wobC" :sw="2.4" style="margin-top: 8px; position: relative; z-index: 1">
     <div style="padding: 20px 22px 24px">
-    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px">
       <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1">내 막써장</h1>
       <div style="margin-left: auto; display: flex; align-items: center; gap: 12px">
         <button
@@ -306,7 +306,10 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
         </button>
       </div>
     </div>
-    <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0; position: relative">
+
+    <!-- 타이틀 아래 전체 공책 줄 배경 -->
+    <div style="background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px); border-radius: 12px; padding: 4px 0 8px">
+    <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 4px; position: relative">
       <!-- 검색창 필 -->
       <div style="display: flex; align-items: center; gap: 8px; background: var(--card); border: 2px solid var(--ink); border-radius: 999px; padding: 6px 6px 6px 20px; width: 100%; max-width: 520px; box-sizing: border-box">
         <input
@@ -356,8 +359,6 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
         </div>
       </div>
     </div>
-    <!-- 검색바 아래 공책 줄 배경 영역 -->
-    <div style="background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px); border-radius: 12px; padding: 0 0 4px; margin-top: 4px">
     <div v-if="loading" style="text-align: center; padding: 48px 0; color: var(--ink-soft); font-weight: 700">기록을 불러오는 중이에요...</div>
 
     <div v-else-if="errorMessage" style="text-align: center; padding: 48px 0; color: #e2553e; font-weight: 700">
@@ -370,23 +371,21 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
       <Doodles type="heart" :size="52" color="#d8c9a6" />
       <p style="font-size: 16px; color: var(--ink-soft); margin-top: 12px; font-weight: 600">아직 북마크한 카드가 없어요.</p>
     </div>
-    </div><!-- /공책 줄 배경 영역 -->
-
     <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; min-height: 40px">
-      <template v-if="totalPages > 1">
-        <button class="rec-page-btn hand" :disabled="currentPage === 1" @click="loadFlows(currentPage - 1)">‹</button>
-        <div style="display: flex; gap: 6px; align-items: center">
-          <button
-            v-for="p in totalPages"
-            :key="p"
-            class="rec-page-dot"
-            :class="{ active: currentPage === p }"
-            @click="loadFlows(p)"
-          />
-        </div>
-        <button class="rec-page-btn hand" :disabled="currentPage === totalPages" @click="loadFlows(currentPage + 1)">›</button>
-      </template>
+      <button class="rec-page-btn hand" :style="{ visibility: totalPages > 1 ? 'visible' : 'hidden' }" :disabled="currentPage === 1" @click="loadFlows(currentPage - 1)">‹</button>
+      <div style="display: flex; gap: 6px; align-items: center; min-width: 60px; justify-content: center">
+        <button
+          v-for="p in (totalPages > 1 ? totalPages : 1)"
+          :key="p"
+          class="rec-page-dot"
+          :class="{ active: currentPage === p }"
+          :style="{ visibility: totalPages > 1 ? 'visible' : 'hidden' }"
+          @click="loadFlows(p)"
+        />
+      </div>
+      <button class="rec-page-btn hand" :style="{ visibility: totalPages > 1 ? 'visible' : 'hidden' }" :disabled="currentPage === totalPages" @click="loadFlows(currentPage + 1)">›</button>
     </div>
+    </div><!-- /공책 줄 배경 -->
     </div>
     </SketchBox>
   </div>
