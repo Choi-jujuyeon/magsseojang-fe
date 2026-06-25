@@ -365,7 +365,7 @@ async function handleUpdateOneLine(card) {
   const flowId = card?.flowId ?? card?.id;
   if (!flowId) return;
   try {
-    await updateFlow(flowId, { oneLine: card.oneLine });
+    await updateFlow(flowId, { title: card.oneLine });
     if (openCard.value) openCard.value.oneLine = card.oneLine;
     recordsReloadKey.value += 1;
     showToast("수정했어요.");
