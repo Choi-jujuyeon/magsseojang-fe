@@ -220,11 +220,15 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
       <h1 class="hand" style="font-size: clamp(32px, 3.6vw, 44px); margin: 0; line-height: 1; background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 4px 22px; display: inline-block">내 기록</h1>
     </div>
     <!-- 상단: 오늘의 기분 (30%) + 이만큼만 해볼까요 (70%) -->
-    <SketchBox fill="var(--card)" :radius="22" filter="wobC" :sw="2.4" style="margin-bottom: 28px; position: relative; z-index: 1">
-    <div class="rec-top" style="padding: 20px 22px; display: flex; gap: 16px; align-items: stretch">
+    <SketchBox fill="#fffaf0" :radius="22" filter="wobC" :sw="2.4" style="margin-bottom: 28px; position: relative; z-index: 1">
+    <div style="padding: 20px 22px 0">
+      <div class="hand" style="font-size: 26px; margin-bottom: 4px; padding-left: 2px; line-height: 1.2">오늘의 기분</div>
+    </div>
+    <!-- 타이틀 아래 공책 줄 배경 -->
+    <div style="background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px); border-radius: 0 0 22px 22px; padding: 0 22px 20px">
+    <div class="rec-top" style="display: flex; gap: 16px; align-items: stretch; padding-top: 4px">
       <!-- 오늘의 기분 -->
       <div style="flex: 0 0 calc(30% - 8px); display: flex; flex-direction: column">
-        <div class="hand" style="font-size: 26px; margin-bottom: 4px; padding-left: 2px; line-height: 1.2">오늘의 기분</div>
         <div style="font-size: 14px; color: var(--ink-soft); margin-bottom: 12px; padding-left: 2px; line-height: 1.5; font-weight: 500">오늘 기분이 어때요?</div>
         <SketchBox fill="var(--card)" :radius="20" filter="wobB" :sw="2.4" style="flex: 1; display: flex; flex-direction: column; overflow: hidden">
           <div style="height: 100%; display: flex; align-items: center; justify-content: center; padding: 18px 14px">
@@ -282,6 +286,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
         </div>
       </div>
     </div>
+    </div><!-- /공책 줄 배경 -->
     </SketchBox>
 
     <!-- 내 막써장 -->
