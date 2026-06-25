@@ -7,11 +7,13 @@ export const INK = '#3f372c'
 
 /* Node 유형 메타 — 스펙 색상 그대로 */
 export const NODE_TYPES = {
-  fact:           { ko: '사실', dot: '🔵', color: '#4a90d9', soft: '#dcebfa' },
-  interpretation: { ko: '해석', dot: '🔴', color: '#e2553e', soft: '#fadfd9' },
-  emotion:        { ko: '감정', dot: '🟡', color: '#e7b008', soft: '#fbeec2' },
-  worry:          { ko: '걱정', dot: '🟠', color: '#e8763c', soft: '#fbe2cf' },
-  action:         { ko: '행동', dot: '⚪', color: '#5aa860', soft: '#dcefda' },
+  fact:              { ko: '사실',     dot: '🔵', color: '#4a90d9', soft: '#dcebfa' },
+  interpretation:    { ko: '해석',     dot: '🔴', color: '#e2553e', soft: '#fadfd9' },
+  emotion:           { ko: '감정',     dot: '🟡', color: '#e7b008', soft: '#fbeec2' },
+  worry:             { ko: '걱정',     dot: '🟠', color: '#e8763c', soft: '#fbe2cf' },
+  action:            { ko: '행동',     dot: '⚪', color: '#5aa860', soft: '#dcefda' },
+  action_intent:     { ko: '행동 의도', dot: '⚪', color: '#5aa860', soft: '#dcefda' },
+  ai_recommendation: { ko: 'AI 추천',  dot: '🟢', color: '#22c55e', soft: '#dcfce7' },
 }
 
 /* 사용자가 던진 Dump 원문 */
@@ -155,9 +157,11 @@ export const ONBOARD = [
 
 /* 노드 상세 팝업 힌트 */
 export const NODE_HINTS = {
-  fact: '이건 누구나 동의할 수 있는 ‘일어난 일’이에요. 여기엔 좋고 나쁨이 없어요.',
-  interpretation: '이 문장은 ‘사실’이 아니라 당신의 해석이에요. 다른 해석도 가능할까요?',
-  emotion: '감정은 잘못이 아니에요. 다만 어떤 해석이 이 감정을 불렀는지 보면 돼요.',
-  worry: '아직 일어나지 않은 일이에요. 지금 통제할 수 있는 건 무엇일까요?',
-  action: '거창하지 않아도 돼요. 가장 작은 한 걸음이면 충분해요.',
+  fact:              "이건 누구나 동의할 수 있는 ‘일어난 일’이에요. 여기엔 좋고 나쁨이 없어요.",
+  interpretation:    "이 문장은 ‘사실’이 아니라 당신의 해석이에요. 다른 해석도 가능할까요?",
+  emotion:           "감정은 잘못이 아니에요. 다만 어떤 해석이 이 감정을 불렀는지 보면 돼요.",
+  worry:             "아직 일어나지 않은 일이에요. 지금 통제할 수 있는 건 무엇일까요?",
+  action:            "거창하지 않아도 돼요. 가장 작은 한 걸음이면 충분해요.",
+  action_intent:     "거창하지 않아도 돼요. 가장 작은 한 걸음이면 충분해요.",
+  ai_recommendation: "AI가 제안하는 작은 첫 걸음이에요. 마음에 드는 걸 하나만 골라보세요.",
 }

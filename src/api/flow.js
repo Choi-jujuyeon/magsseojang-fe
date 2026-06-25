@@ -40,3 +40,7 @@ export function updateFlow(id, payload) {
 export function deleteFlow(id) {
   return axiosInstance.delete(`/api/flows/${id}`);
 }
+
+export function fetchFlowRecommendations(id) {
+  return axiosInstance.post(`/api/flows/${id}/recommend`);
+}
