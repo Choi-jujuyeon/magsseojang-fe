@@ -96,7 +96,7 @@ function toCard(flow) {
     bookmarked: flow.bookmarked ?? false,
   };
 }
-async function loadFlows() {
+async function loadFlows(page = 1) {
   loading.value = true;
   errorMessage.value = "";
 
@@ -108,14 +108,16 @@ async function loadFlows() {
     const keyword = emotionFromKeyword ? "" : keywordText;
 
     const { data } = await fetchFlows({
-      page: 0,
-      size: 20,
+      page: page - 1, // API는 0-based
+      size: PAGE_SIZE,
       keyword,
       emotionCategory,
       bookmarked: tab.value === "book" ? true : null,
     });
 
     flowCards.value = (data.items ?? []).map(toCard);
+    totalCount.value = data.totalCount ?? data.total ?? data.totalElements ?? flowCards.value.length;
+    currentPage.value = page;
   } catch (error) {
     console.error("fetchFlows error:", error);
     errorMessage.value = "기록 목록을 불러오지 못했어요. 로그인 상태와 백엔드 서버를 확인해 주세요.";
@@ -124,8 +126,7 @@ async function loadFlows() {
     loading.value = false;
   }
 }
-onMounted(loadFlows);
-const list = computed(() => flowCards.value);
+onMounted(() => loadFlows(1));
 /* 액션 체크 토글 — localStorage 유지, 완료 항목 맨 아래로 */
 const checkKey = (a) => "mssj-check-" + a.title.substring(0, 30);
 const checked = ref(ACTIONS.map((a) => localStorage.getItem(checkKey(a)) === "1"));
@@ -152,16 +153,16 @@ const todayMood = computed(() => {
 
 function changeTab(nextTab) {
   tab.value = nextTab;
-  loadFlows();
+  loadFlows(1);
 }
 function searchFlows() {
-  loadFlows();
+  loadFlows(1);
 }
 
 function clearSearch() {
   searchKeyword.value = "";
   selectedEmotion.value = "";
-  loadFlows();
+  loadFlows(1);
 }
 const EMOTION_LABELS = {
   anger: "분노",
@@ -202,14 +203,13 @@ const filterOpen = ref(false);
 function selectEmotionFilter(emotion) {
   selectedEmotion.value = selectedEmotion.value === emotion ? "" : emotion;
   filterOpen.value = false;
-  loadFlows();
+  loadFlows(1);
 }
 
 const PAGE_SIZE = 8;
 const currentPage = ref(1);
-const totalPages = computed(() => Math.max(1, Math.ceil(list.value.length / PAGE_SIZE)));
-const pagedList = computed(() => list.value.slice((currentPage.value - 1) * PAGE_SIZE, currentPage.value * PAGE_SIZE));
-watch(list, () => { currentPage.value = 1; });
+const totalCount = ref(0);
+const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_SIZE)));
 </script>
 
 <template>
@@ -361,23 +361,23 @@ watch(list, () => { currentPage.value = 1; });
     <div v-else-if="errorMessage" style="text-align: center; padding: 48px 0; color: #e2553e; font-weight: 700">
       {{ errorMessage }}
     </div>
-    <div v-else-if="list.length" class="cards-grid" style="margin-top: 22px; position: relative; z-index: 1">
-      <MiniCard v-for="c in pagedList" :key="c.flowId || c.id" :card="c" clickable @click="openRecordCard(c)" />
+    <div v-else-if="flowCards.length" class="cards-grid" style="margin-top: 22px; position: relative; z-index: 1">
+      <MiniCard v-for="c in flowCards" :key="c.flowId || c.id" :card="c" clickable @click="openRecordCard(c)" />
     </div>
-    <div v-if="list.length && totalPages > 1" style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px">
-      <button class="rec-page-btn hand" :disabled="currentPage === 1" @click="currentPage--">‹</button>
+    <div v-if="flowCards.length && totalPages > 1" style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px">
+      <button class="rec-page-btn hand" :disabled="currentPage === 1" @click="loadFlows(currentPage - 1)">‹</button>
       <div style="display: flex; gap: 6px; align-items: center">
         <button
           v-for="p in totalPages"
           :key="p"
           class="rec-page-dot"
           :class="{ active: currentPage === p }"
-          @click="currentPage = p"
+          @click="loadFlows(p)"
         />
       </div>
-      <button class="rec-page-btn hand" :disabled="currentPage === totalPages" @click="currentPage++">›</button>
+      <button class="rec-page-btn hand" :disabled="currentPage === totalPages" @click="loadFlows(currentPage + 1)">›</button>
     </div>
-    <div v-else style="text-align: center; padding: 70px 0; opacity: 0.85">
+    <div v-else-if="!flowCards.length && !loading" style="text-align: center; padding: 70px 0; opacity: 0.85">
       <Doodles type="heart" :size="52" color="#d8c9a6" />
       <p style="font-size: 16px; color: var(--ink-soft); margin-top: 12px; font-weight: 600">아직 북마크한 카드가 없어요.</p>
     </div>
