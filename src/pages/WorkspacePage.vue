@@ -484,7 +484,9 @@ function makeSummary(raw) {
               placeholder="앞뒤 안 맞아도, 문장이 안 돼도 괜찮아요. 엉킨 그대로 적어주세요…"
               style="
                 width: 100%;
-                min-height: 180px;
+                min-height: 44px;
+                max-height: 180px;
+                overflow-y: auto;
                 border: none;
                 outline: none;
                 resize: none;
