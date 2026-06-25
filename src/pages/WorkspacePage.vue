@@ -1,6 +1,6 @@
 <script setup>
 // 새로 쓰기 — 하단 입력창 + 상단 결과 (단계: input → questions → loading → result)
-import { ref, computed, watch, onUnmounted } from "vue";
+import { ref, computed, watch, onUnmounted, nextTick } from "vue";
 import SketchBox from "../components/SketchBox.vue";
 import SketchButton from "../components/SketchButton.vue";
 import ScatterBg from "../components/ScatterBg.vue";
@@ -71,6 +71,14 @@ const props = defineProps({
 });
 
 const text = ref(props.initialText);
+const textareaEl = ref(null);
+function autoResize() {
+  const el = textareaEl.value;
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+watch(text, () => nextTick(autoResize));
 const originalText = ref("");
 const phase = ref("input"); // input | questions | loading | result
 const msg = ref(0);
@@ -470,15 +478,18 @@ function makeSummary(raw) {
         <div style="background: #fffaf0; border: 2.5px solid rgb(63, 55, 44); border-radius: 20px; box-shadow: 4px 5px 0 rgba(63, 55, 44, 0.22); padding: 12px; margin-top: 4px">
           <div style="padding: 0 4px 2px">
             <textarea
+              ref="textareaEl"
               v-model="text"
               :disabled="phase === 'questions'"
               placeholder="앞뒤 안 맞아도, 문장이 안 돼도 괜찮아요. 엉킨 그대로 적어주세요…"
               style="
                 width: 100%;
                 min-height: 44px;
+                max-height: 500px;
+                overflow-y: auto;
                 border: none;
                 outline: none;
-                resize: vertical;
+                resize: none;
                 background: transparent;
                 font-size: 15.5px;
                 line-height: 1.65;
