@@ -336,7 +336,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_
 
     <!-- 타이틀 아래 전체 공책 줄 배경 -->
     <div style="background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(160,130,80,0.25) 27px, rgba(160,130,80,0.25) 28px); border-radius: 12px; padding: 4px 0 8px">
-    <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 4px; position: relative">
+    <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin: -22px 0 4px; position: relative; z-index: 2">
       <!-- 검색창 필 -->
       <div style="display: flex; align-items: center; gap: 8px; background: var(--card); border: 2px solid var(--ink); border-radius: 999px; padding: 6px 6px 6px 20px; width: 100%; max-width: 520px; box-sizing: border-box">
         <input
