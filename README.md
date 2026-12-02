@@ -1,5 +1,320 @@
-# Vue 3 + Vite
+# 막써장 · 프론트엔드
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+<p align="center"><img src="src/assets/MSJ-character/mainPen.png" alt="막써장 연필 캐릭터" width="160"></p>
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+> 엉킨 생각을 그냥 던지면 AI가 **사실 · 해석 · 감정 · 걱정 · 행동 의도**로 나누고, 질문 다섯 개로 따라간다.
+> 이 저장소는 그 과정을 보여 주는 **Vue 3 웹 앱**이다.
+
+- **기간** · 2026.06 (커밋 기준 06.09 ~ 06.26)
+- **과정** · SSAFY 15기 관통 프로젝트
+- **저장소** · 프론트엔드(이 저장소) · 백엔드 [magsseojang-be](https://github.com/Choi-jujuyeon/magsseojang-be) (Spring Boot)
+
+> 서비스 전체 설명, 분석 원리, 시스템 구성, 데이터 모델, API 목록은 [백엔드 README](https://github.com/Choi-jujuyeon/magsseojang-be#readme)에 있다. 이 문서는 화면과 상태, 서버 연동을 다룬다.
+
+<!-- 스크린샷 자리: 새로 쓰기 결과, 상세 리포트, 커뮤니티(부적북) 화면을 docs/images/ 에 추가한 뒤 여기에 넣는다. -->
+
+---
+
+## 목차
+
+1. [한눈에 보기](#1-한눈에-보기)
+2. [화면](#2-화면)
+3. [새로 쓰기 — 던지기부터 저장까지](#3-새로-쓰기--던지기부터-저장까지)
+4. [사고 흐름 그리기](#4-사고-흐름-그리기)
+5. [인증과 상태](#5-인증과-상태)
+6. [서버 연동](#6-서버-연동)
+7. [손그림 디자인](#7-손그림-디자인)
+8. [기술 스택](#8-기술-스택)
+9. [시작하기](#9-시작하기)
+10. [프로젝트 구조](#10-프로젝트-구조)
+11. [한계와 다음 단계](#11-한계와-다음-단계)
+12. [팀](#12-팀)
+
+---
+
+## 1. 한눈에 보기
+
+| 이 저장소가 하는 일 | 하지 않는 일 |
+|---|---|
+| 입력 받기, 질문 다섯 개 진행, 결과와 사고 흐름 그래프 그리기 | 조각 나누기·질문 만들기(백엔드가 LLM으로 한다) |
+| 대시보드의 주간 통계 계산 | 핵심 트리거 계산(백엔드 값을 쓰고, 값이 없을 때만 연결에서 다시 센다) |
+| 토큰 보관, 만료 시 재발급과 재시도 | 질문 수 상한 판정(서버가 최종으로 막는다) |
+| 활동 상태 heartbeat, 새 부적 폴링과 알림 | |
+
+질문 루프의 상태(조각 · 이전 문답 · 회차)는 **프론트가 들고** 매 요청에 실어 보낸다. 서버는 세션을 두지 않는다.
+
+---
+
+## 2. 화면
+
+로그인 화면에서 **"로그인 없이 한 번 체험해보기"** 를 누르면 게스트로 들어간다. 게스트는 분석과 질문까지 쓸 수 있고, 기록은 저장되지 않는다.
+
+| 화면 | 하는 일 | 쓰는 API |
+|---|---|---|
+| 스플래시 → 로그인 · 회원가입 | 이메일 로그인. 가입은 닉네임 2~20자, 비밀번호 8~64자(서버 검증 규칙과 같다)와 이용약관 동의. 가입 뒤 로그인 화면에 이메일을 채워 둔다 | `/auth/login` · `/user/me` · `/auth/signup` |
+| 대시보드 | 이번 주 사고 리포트(가장 많은 감정, 최근 핵심 트리거), **AI가 본 내 사고 버릇** 카드 3장 | `GET /api/flows` · `GET /api/flows/{id}` |
+| 새로 쓰기 | 입력 → 질문 5개 → 결과(원문 유형 강조, 사고 흐름 그래프) | `analyze` · `question` · `POST /api/flows` |
+| 내 기록 | 오늘의 기분(최근 기록의 감정 캐릭터), "이만큼만 해볼까요" 체크리스트, 기록 카드 8개씩 페이지, 키워드·감정 검색, 북마크 탭 | `GET` `PATCH` `DELETE /api/flows` |
+| 카드 모달 → 상세 리포트 | 모달에서 제목 수정 · 북마크 · 삭제. 상세 리포트는 원문 유형 분류, 사고 흐름 그래프 + **AI 추천 노드 3개**, 유형 비율, 핵심 트리거 | `GET /api/flows/{id}` · `POST /api/flows/{id}/recommend` |
+| 커뮤니티 | 친구 목록(활동 중 표시), 친구 코드로 추가, 요청 수락·거절, 부적 보내기, **부적북** | `/friends/**` · `/talismans/**` · `/me/friend-code` |
+| 설정 | 상태 메시지 · 테마 색 · 강조 색(hex) 수정, 친구 코드 복사, 로그아웃 | `PATCH /me/profile` · `/me/friend-code` · `/auth/logout` |
+
+사이드바에는 **빠른 던지기** 입력창이 있다. 여기에 적으면 새로 쓰기 화면으로 넘어가며 글이 채워진다.
+
+### 대시보드는 프론트가 계산한다
+
+최근 기록 10개의 목록과 상세를 받아 브라우저에서 집계한다(주의 시작은 일요일).
+
+| 카드 | 계산 |
+|---|---|
+| 이번 주 비율 | 이번 주 기록의 조각 유형(사실 · 해석 · 감정 · 걱정 · 행동 계획)별 개수 / 전체 조각 수 |
+| 가장 자주 반복된 해석 | 받아 온 기록의 `interpretation` 조각 중 같은 문장이 가장 많이 나온 것과 그 횟수 |
+| 이번 주 잦은 흐름 유형 | 기록별 `dominantType` 최빈값 → 사실형 · 해석과다형 · 감정표현형 · 걱정과잉형 · 행동계획형 |
+| 이번 주 리포트 | 대표 감정 최빈값(분노 · 혐오 · 불안 · 행복 · 슬픔 · 놀람)과 가장 최근 기록의 핵심 트리거 |
+
+이번 주 기록이 없으면 흐름 유형과 대표 감정은 받아 온 기록 전체로 계산한다.
+
+상세는 `Promise.allSettled`로 병렬 요청해, 일부가 실패해도 나머지로 계산한다.
+
+---
+
+## 3. 새로 쓰기 — 던지기부터 저장까지
+
+```mermaid
+stateDiagram-v2
+  [*] --> input
+  input --> loading: 6자 이상 · "AI한테 흘려보내기"
+  loading --> questions: 분석 결과 + 첫 질문
+  questions --> loading: 선택지 하나 고름
+  loading --> result: sessionComplete 또는 질문 없음
+  loading --> input: 분석 실패 (오류 문구)
+  result --> [*]: "대화 종료하기" → 저장된 기록의 상세 리포트
+```
+
+- **입력** · 6자 이상이어야 보낼 수 있다. 입력창은 글이 늘면 함께 커진다. "예시로 채우기"로 데모 글을 넣을 수 있다.
+- **불러오는 중** · "사실과 해석을 분리하는 중..." 같은 문구 5개를 0.7초마다 바꿔 보여 준다.
+- **질문** · 모달에 질문 하나와 선택지 A~D를 띄운다. 고르면 0.62초 뒤 다음 요청을 보낸다. 진행 표시는 최대 5문항 기준이다.
+- **끝** · 로그인 사용자라면 분석 결과와 문답 전체를 `POST /api/flows`로 저장한다. 저장에 실패해도 결과 화면은 보여 주고 오류 문구만 띄운다.
+
+> **왜 프론트가 상태를 드나** — 서버가 세션을 두지 않기 때문에 게스트도 같은 흐름을 탈 수 있다. 대신 질문 요청마다 조각 목록과 이전 문답을 다시 보낸다.
+
+---
+
+## 4. 사고 흐름 그리기
+
+### 원문 강조
+
+결과 화면의 "내가 던진 생각"은 원문 위에 조각 유형별 색을 칠한다. 조각 문장을 원문에서 `indexOf`로 앞에서부터 차례로 찾고(못 찾으면 처음부터 다시 찾는다), 겹치는 구간은 건너뛴 뒤 구간 목록으로 바꿔 그린다.
+
+### 사고 흐름 그래프 (`FlowGraph.vue`)
+
+라이브러리 없이 SVG로 그린다. 조각을 유형별 **열**에 놓는다.
+
+| 열 | 유형 | 최대 노드 수 |
+|---|---|---|
+| 1 | 사실 | 4 |
+| 2 | 해석 · 감정 | 각 2 |
+| 3 | 걱정 · 행동 의도 | 각 2 |
+| 4 (상세 리포트만) | AI 추천 | 3 |
+
+- 연결은 베지어 곡선 화살표다. 같은 열이면 위아래로, 다른 열이면 좌우로 휜다. 양 끝 노드가 모두 그려졌을 때만 선을 긋는다.
+- 새로 쓰기 결과에서는 감정 노드가 백엔드의 대표 감정 값에 따라 행복 · 슬픔 · 분노 · 불안 · 혐오 · 놀람 색으로 바뀐다.
+- 상세 리포트에서는 마지막 의미 있는 노드(나가는 연결이 없는 노드 → 없으면 걱정 → 해석 → 마지막 노드 순)에서 AI 추천 노드로 점선을 잇는다.
+- 노드를 누르면 조각 문장과 유형별 안내 문구("이 문장은 '사실'이 아니라 당신의 해석이에요…")가 팝업으로 뜬다. 추천 노드는 추천 설명을 보여 준다.
+- 노드 안 글자는 한 줄 11자 기준으로 공백에서 끊어 두 줄까지 보여 준다.
+
+---
+
+## 5. 인증과 상태
+
+### 화면 전환
+
+라우터 라이브러리 없이 `App.vue`의 `ref` 두 개로 화면을 바꾼다.
+
+```text
+screen : splash | login | signup | oauth | onboard | app
+route  : dash | workspace | records | community | settings   (screen이 app일 때)
+```
+
+새로고침했을 때 저장된 액세스 토큰이 있으면 스플래시와 로그인을 건너뛰고 대시보드로 들어간다.
+
+### Pinia 스토어는 인증 하나
+
+`stores/auth.js`가 액세스 토큰 · 리프레시 토큰 · 사용자 정보를 `localStorage`(`msj.accessToken` · `msj.refreshToken` · `msj.user`)와 함께 갱신한다. 나머지 상태는 각 화면의 `ref`와 `composables/useDashboardStats.js`에 둔다.
+
+### 토큰 만료 처리 (`utils/axiosInstance.js`)
+
+```mermaid
+sequenceDiagram
+  participant P as 화면
+  participant A as axios 인터셉터
+  participant S as 서버
+  P->>A: 요청 (Bearer 자동 첨부)
+  A->>S: 요청
+  S-->>A: 401
+  A->>S: POST /auth/refresh (동시 401이어도 한 번만)
+  S-->>A: 새 access + 새 refresh
+  A->>A: 두 토큰 모두 교체
+  A->>S: 원래 요청 1회 재시도
+  S-->>P: 응답
+```
+
+- **재발급은 한 번만** · 여러 요청이 동시에 401을 받아도 `/auth/refresh` 요청 하나(`refreshPromise`)를 공유한다.
+- **두 토큰 모두 교체** · 서버가 리프레시 토큰을 회전시키므로 새 리프레시 토큰도 저장해야 다음 재발급이 된다.
+- **무한 루프 방지** · `/auth/**`의 401은 "로그인 실패"이므로 재발급하지 않는다. 재시도는 요청당 한 번(`_retry`)이다. 재발급 요청은 인터셉터를 타지 않는 순수 axios로 보낸다.
+- **재발급 실패** · 토큰을 지우고 `msj:unauthorized` 이벤트를 보낸다. `App.vue`가 이를 받아 폴링을 멈추고 로그인 화면으로 보낸다. 스토어가 화면 전환을 직접 알 필요가 없다.
+- **로그아웃** · 서버에서 리프레시 토큰을 먼저 무효화하고, 네트워크가 실패해도 로컬 토큰은 지운다.
+
+---
+
+## 6. 서버 연동
+
+### API 모듈
+
+| 파일 | 함수 | 대상 |
+|---|---|---|
+| `api/flow.js` | 8 | 분석 · 질문 · 저장 · 목록 · 상세 · 수정 · 삭제 · 추천 |
+| `api/auth.js` | 4 | 가입 · 로그인 · 로그아웃 · 내 정보 (재발급은 인터셉터가 한다) |
+| `api/community.js` | 14 | 친구 코드 · 프로필 · 친구 7종 · heartbeat · 부적 4종 |
+
+백엔드 엔드포인트 28개 중 27개를 쓴다. 부적 개별 읽음(`PATCH /talismans/{id}/read`)은 쓰지 않고, 부적북 한 칸(하루치) 단위 읽음만 쓴다.
+
+### 개발 서버 프록시
+
+`axios`의 `baseURL`은 비워 두고(같은 오리진), Vite 개발 서버가 7개 경로를 `http://localhost:8080`으로 넘긴다.
+
+```text
+/api · /auth · /user · /me · /friends · /presence · /talismans
+```
+
+배포 환경처럼 백엔드 주소가 다르면 `VITE_API_BASE_URL`로 바꾼다.
+
+### 폴링
+
+| 무엇 | 주기 | 언제 |
+|---|---|---|
+| 활동 상태 heartbeat | 30초 | 로그인 상태 내내. 친구 쪽에서는 마지막 활동이 2분 이내면 "활동 중"이다 |
+| 안 읽은 부적 | 20초 | 로그인 상태 내내. 새 부적마다 "○○님이 부적을 보냈어요" 토스트를 띄우고 사이드바에 알린다. 누르면 부적 공개 연출 |
+| 친구 목록 · 활동 중 인원 | 30초 | 커뮤니티 화면을 보는 동안 |
+
+- 앱에 들어온 직후 첫 부적 조회는 **배지만** 갱신한다. 이미 쌓여 있던 부적으로 토스트가 쏟아지지 않게 하기 위해서다. 알린 부적은 키를 기억해 다시 알리지 않는다.
+- 토스트와 부적 공개는 **큐**로 처리한다. 부적 여러 개가 한 번에 와도 1.8초씩 차례로 보여 주고 덮어쓰지 않는다.
+- 부적북에서 읽음 처리하면 바로 다시 조회해 배지를 서버 값에 맞춘다.
+
+### 데모(목) 모드
+
+`VITE_MOCK=1`로 띄우면 axios 어댑터를 가짜 응답으로 바꾼다. 백엔드 없이 로그인 → 친구에게 부적 보내기 → 부적북(감정 6종 용지) → 알림 배지 흐름을 확인할 수 있다. 플래그가 꺼져 있으면 어댑터를 끼우지 않는다.
+분석·질문·기록 목록은 목 응답이 없어 빈 객체가 돌아온다. 새로 쓰기를 확인하려면 백엔드가 필요하다.
+
+---
+
+## 7. 손그림 디자인
+
+"막 쓰는 낙서장"이라는 이름에 맞춰 모든 박스와 버튼을 손으로 그린 것처럼 흔들리게 했다.
+
+- **흔들리는 테두리** · `WobbleDefs.vue`가 SVG 필터 4개(`wobA`~`wobD`, `feTurbulence` + `feDisplacementMap`)를 전역에 한 번 정의한다. `SketchBox` · `SketchButton`이 필터 id만 골라 쓴다.
+- **글꼴** · 제목과 손글씨는 Gaegu, 본문은 Pretendard.
+- **색** · 조각 유형 5색(사실 파랑 · 해석 빨강 · 감정 노랑 · 걱정 주황 · 행동 초록)을 `data/demo.js`의 유형 메타에 두고 그래프 · 원문 강조 · 비율 막대가 같은 색을 쓴다.
+- **감정 6종 → 그림** · 백엔드의 대표 감정 값(`emotionCategory`)으로 캐릭터와 부적 용지를 고른다. 기록 카드와 "오늘의 기분"에는 캐릭터를, 받은 부적에는 용지를 쓴다.
+
+<p align="center">
+  <img src="src/assets/MSJ-lucky/joy-luck.png" alt="행복 부적" width="120">
+  <img src="src/assets/MSJ-lucky/sadness-luck.png" alt="슬픔 부적" width="120">
+  <img src="src/assets/MSJ-lucky/anger-luck.png" alt="분노 부적" width="120">
+  <img src="src/assets/MSJ-lucky/fear-luck.png" alt="불안 부적" width="120">
+  <img src="src/assets/MSJ-lucky/disgust-luck.png" alt="혐오 부적" width="120">
+  <img src="src/assets/MSJ-lucky/surprised-luck.png" alt="놀람 부적" width="120">
+</p>
+<p align="center"><sub>감정별 부적 용지 — joy · sadness · anger · fear · disgust · surprise</sub></p>
+
+---
+
+## 8. 기술 스택
+
+| 영역 | 기술 | 쓰임 |
+|---|---|---|
+| 프레임워크 | **Vue 3.5** (`<script setup>`) | 화면 10개 · 컴포넌트 24개 |
+| 빌드 | **Vite 8** · `@vitejs/plugin-vue` | `@` → `src` 별칭, 개발 서버 프록시 |
+| 상태 | **Pinia 3** | 인증 스토어 하나 |
+| HTTP | **axios 1** | 인스턴스 하나에 토큰 첨부 · 401 재발급 · 목 어댑터 |
+| 그래프 | SVG 직접 작성 | 그래프 라이브러리를 쓰지 않는다 |
+| 글꼴 | Gaegu (Google Fonts) · Pretendard (jsDelivr) | |
+
+버전은 `package-lock.json` 기준 Vue 3.5.38, Vite 8.1.0, Pinia 3.0.4, axios 1.18.1이다. JavaScript로 작성했고 TypeScript · 라우터 · 테스트 도구는 쓰지 않는다.
+
+---
+
+## 9. 시작하기
+
+**필요한 것** · Node.js 20.19 이상 또는 22.12 이상(Vite 8 요구 사항), 실행 중인 [백엔드](https://github.com/Choi-jujuyeon/magsseojang-be#8-시작하기)(`http://localhost:8080`)
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+백엔드는 CORS로 `http://localhost:5173`만 허용하므로 개발 서버는 기본 포트로 띄운다.
+
+```bash
+npm run dev:mock   # 백엔드 없이 데모(목) 모드 (macOS · Linux 셸)
+```
+
+Windows PowerShell에서는 `$env:VITE_MOCK=1; npx vite`로 띄운다.
+
+```bash
+npm run build      # dist/
+npm run preview
+```
+
+| 환경 변수 | 용도 |
+|---|---|
+| `VITE_API_BASE_URL` | 백엔드 주소. 비우면 같은 오리진(개발 서버 프록시) |
+| `VITE_MOCK` | `1` 또는 `true`면 데모(목) 모드 |
+| `PORT` | 개발 서버 포트. 기본 5173 |
+
+---
+
+## 10. 프로젝트 구조
+
+```text
+src/
+├── App.vue                # 화면 전환(screen · route), 폴링, 토스트 · 부적 공개 큐, 카드 모달 · 상세 리포트
+├── api/
+│   ├── flow.js            # 분석 · 질문 · 기록 CRUD · 추천
+│   ├── auth.js            # 가입 · 로그인 · 로그아웃 · 내 정보
+│   ├── community.js       # 친구 · 프로필 · heartbeat · 부적
+│   └── mock.js            # VITE_MOCK=1 일 때만 쓰는 가짜 응답
+├── utils/
+│   ├── axiosInstance.js   # 토큰 첨부 · 401 재발급 · 목 어댑터 연결
+│   └── graphUtils.js      # 노드 글자 줄바꿈, 마지막 의미 있는 노드 찾기
+├── stores/auth.js         # 토큰 · 사용자 (localStorage와 동기화)
+├── composables/useDashboardStats.js   # 대시보드 주간 집계
+├── pages/                 # 스플래시 · 로그인 · 회원가입 · 대시보드 · 새로 쓰기 · 내 기록 · 커뮤니티 · 설정 …
+├── components/            # FlowGraph · CardDetailView · QuestionsModal · TalismanReveal · SketchBox …
+├── data/demo.js           # 유형 메타(이름 · 색 · 안내 문구), 불러오는 중 문구, 예시 글, 온보딩 문구
+└── assets/                # 캐릭터 · 아이콘 · 부적 용지 그림
+```
+
+---
+
+## 11. 한계와 다음 단계
+
+| 항목 | 현재 상태 |
+|---|---|
+| 주소 | 라우터가 없어 화면이 바뀌어도 URL이 그대로다. 뒤로 가기, 특정 기록으로 바로 가는 링크가 안 된다 |
+| 테스트 | 테스트 · 린트 · CI가 없다 |
+| 대시보드 | 최근 기록 10개만 집계하고, 그 10개의 상세를 따로 요청한다(목록 1 + 상세 10). 주간 집계 API로 옮길 대상이다 |
+| 추천 | 상세 리포트를 열 때마다 추천을 새로 요청한다. "이만큼만 해볼까요" 체크리스트는 마지막 추천을 `localStorage`에 둔다 |
+| 토큰 보관 | 액세스 · 리프레시 토큰을 `localStorage`에 둔다. XSS에 노출되면 함께 새어 나간다 |
+| 요청 시간 | axios 제한 시간이 30초다. 분석은 서버에서 LLM을 세 번 연달아 부르므로 이 제한에 걸릴 수 있다 |
+| 그래프 | 유형별 최대 노드 수(사실 4, 나머지 각 2)를 넘는 조각은 그리지 않는다. AI가 문장을 다듬은 조각은 원문에서 찾지 못해 강조되지 않는다 |
+
+---
+
+## 12. 팀
+
+팀 구성과 역할은 [백엔드 README의 팀 항목](https://github.com/Choi-jujuyeon/magsseojang-be#12-팀)에 있다.
+
+---
+
+**막써장** · SSAFY 15기 관통 프로젝트
